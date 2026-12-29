@@ -147,5 +147,24 @@ await m.tap(seg('2026-12-30', 1) + ' .bk-name > span'); await m.waitForSelector(
 await m.tap('[data-pn=close]'); await W(m);
 await m.goto(URL + '#/today'); await W(m); await m.screenshot({ path: 'tests/blocks-mobile-today.png' });
 ok(await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways overflow on the phone');
+// Лікар посеред дня: зсув одного дня
+const x = await device();
+await x.evaluate(async () => { const s = window.__plan.store;
+  await s.createEntry({ title: 'Проєкт', date: '2026-12-31', time: '15:00', end: '18:30', block: true, body: 'деталі' });
+  await s.createEntry({ title: 'Ранок', date: '2026-12-31', time: '08:00', end: '09:45', block: true }); });
+await x.goto(URL + '#/plan/2026-12-31'); await W(x);
+await x.click('[data-bkshift]'); await x.fill('[name=what]', 'Лікар'); await x.fill('[name=from]', '16:45'); await x.dispatchEvent('[name=from]', 'change'); await W(x);
+await x.screenshot({ path: 'tests/shift-form.png' });
+await x.click('.bk-form .btn.primary'); await W(x);
+eq((await list(x)).map(e => e.slice(1)), [['Проєкт', '15:00', '16:45'], ['Проєкт', '17:45', '19:30'], ['Ранок', '08:00', '09:45']], 'project continues after the visit');
+eq((await segs(x, '2026-12-31')).at(-1), '19:30–23:00', 'rest moves into the free hour');
+ok((await x.textContent('.bk-gap')).includes('Лікар'), 'visit is shown in its place');
+await x.screenshot({ path: 'tests/shift-plan.png' });
+await x.goto(URL + '#/cal/blocks/2026-12-31'); await W(x); await x.screenshot({ path: 'tests/shift-week.png' });
+eq((await segs(x, '2027-01-01')).length, 5, 'other days are untouched');
+await x.click('[data-bkungap]'); await W(x);
+eq((await segs(x, '2026-12-31')).at(-1), '18:30–22:00', 'shift can be removed');
+await x.click('[data-bkday="2026-12-31"]'); await x.selectOption('[data-gap="2"]', '90'); await W(x); await x.screenshot({ path: 'tests/shift-editor.png' }); await x.click('.bk-form .btn.primary'); await W(x);
+eq((await segs(x, '2026-12-31'))[3], '16:30–18:15', 'gap can be set by hand');
 eq(errs, [], 'no page errors');
 await b.close();

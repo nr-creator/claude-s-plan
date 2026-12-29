@@ -69,6 +69,7 @@ Read this first in a new chat. It is the working memory of the project: what exi
   - A filled block is an ordinary entry with `block: true` whose `time`/`end` equal the segment's bounds. No slot number is stored: `blockSpan` derives it, and an entry dragged off the grid becomes a plain event.
   - Records of kind `plan` in the personal space: `plans/template.md` (with `history: [{until, …}]`, so past days keep their old layout) and `plans/<date>.md` for a day with its own layout.
   - Any layout change goes through `saveTemplate` / `saveDay`, which move block entries with `retime`. Merging never fuses two entries.
+  - `groups[k].gap` = free minutes before a segment; everything after it shifts. `insertBusy` adds a gap at the block boundary nearest to the errand's start (splitting a merged segment if needed). Overflow past sleep trims trailing rest (min 15 min) unless `late: true`.
   - Reviews live in records of kind `day`: `days/<date>.md` with day-level `mood` (1–5), `liked`, `disliked`, `free`, and one `r_<entryId>` field per block, so reviews written on two devices merge field by field. `store.review` / `store.saveReview`.
   - `js/views/plan.js` is the «План» screen (`#/plan/<date>`). `js/views/review.js` keeps its DOM element alive across re-renders so typing is not interrupted.
   - Sync head meta stores `k` (number of known kinds): an upgraded app re-reads the tree once, so new kinds are not missed.

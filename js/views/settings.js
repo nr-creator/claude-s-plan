@@ -6,7 +6,7 @@ import { esc, icon, h, $, $$, modal, confirmBox, toast, cvar, spaceLabel, COLORS
 import { planEditor } from './blocks.js';
 import { GhError } from '../github.js';
 
-export const VERSION = '1.4.0';
+export const VERSION = '1.5.0';
 
 export function render(el, st, ctx) {
   const S = store.settings;

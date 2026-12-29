@@ -46,4 +46,24 @@ ok('історія шаблону', () => {
   assert.equal(P.templateOn(r3, '2027-01-04').wake, '07:00'); assert.equal(P.templateOn(r3, '2027-01-05').wake, '09:00'); assert.equal(r3.history.length, 2);
 });
 ok('файл шаблону читається назад', () => { const o = canon({ id: 'template', ...P.pick(D), pause: 0 }); const b = parse(serialize(o)); assert.deepEqual(P.normalize(b), P.normalize(o)); assert.equal(P.normalize(b).pause, 0); });
+const ins = (c, a, b) => { const r = P.insertBusy(c, a, b); return [times(r.cfg), r.cut]; };
+ok('лікар 9:45–11:00: далі все зсувається, вільна година і відпочинок стискаються', () => {
+  assert.deepEqual(ins(D, 585, 660), [['480-585', '660-870', '870-975', '975-1185', '1185-1380'], null]);
+  assert.equal(times(P.insertBusy({ ...D, late: true }, 585, 660).cfg).at(-1), '1185-1395');
+});
+ok('справа посеред великого блоку ділить його', () => assert.deepEqual(ins(D, 1005, 1065), [['480-585', '585-795', '795-900', '900-1005', '1065-1170', '1170-1380'], 7 - 2]));
+ok('понад половину блоку минуло: блок лишається', () => assert.deepEqual(ins(D, 860, 930)[0], ['480-585', '585-795', '795-900', '930-1140', '1140-1350']));
+ok('менше половини: блок переноситься', () => assert.deepEqual(ins(D, 810, 870)[0].slice(1, 4), ['585-795', '870-975', '975-1185']));
+ok('справа після блоків нічого не зсуває', () => { assert.equal(P.insertBusy(D, 1330, 1370).cfg, D); });
+ok('два зсуви за день додаються, відпочинок не менший за 15 хв', () => {
+  const a = P.insertBusy(D, 480, 600).cfg, b = P.insertBusy(a, 705, 825).cfg;
+  assert.deepEqual(times(b), ['600-705', '825-1035', '1035-1140', '1140-1350', '1350-1380']);
+  assert.equal(P.segments(P.insertBusy(b, 1035, 1065).cfg).at(-1).end - P.segments(P.insertBusy(b, 1035, 1065).cfg).at(-1).start, 15);
+});
+ok('записи йдуть за зсувом і повертаються', () => {
+  const to = P.insertBusy(D, 585, 660).cfg, e = at('18:30', '22:00');
+  const r = P.retime([e, at('08:00', '09:45')], D, to); assert.deepEqual(r.map(x => [x.time, x.end]), [['19:45', '23:00']]);
+  assert.deepEqual(P.retime([at('19:45', '23:00')], to, D).map(x => [x.time, x.end]), [['18:30', '22:00']]);
+});
+ok('поєднання через проміжок не рухає решту дня', () => { const c = P.insertBusy(D, 795, 855).cfg; assert.deepEqual(times({ ...c, groups: P.mergeAt(c.groups, 1) }).slice(-2), times(c).slice(-2)); });
 console.log('plan ok:', n);

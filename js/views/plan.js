@@ -24,7 +24,8 @@ export function render(el, st, ctx) {
       ${d === today ? '' : `<button class="btn" data-plgo="${today}">${t('cal.today')}</button>`}
       <span class="grow"></span>
       <a class="btn" href="#/cal/blocks/${d}">${icon('calendar')}<span>${t('view.week')}</span></a>
-      <button class="btn" data-bkday="${d}">${icon('clock')}<span>${t('pl.day')}</span></button>
+      <button class="btn pl-shift" data-bkshift="${d}">${icon('plus')}<span>${t('sh.title')}</span></button>
+      <button class="btn bk-tpl" title="${t('pl.day')}" aria-label="${t('pl.day')}" data-bkday="${d}">${icon('clock')}<span>${t('pl.day')}</span></button>
       <button class="btn bk-tpl" data-bktpl title="${t('bk.template')}" aria-label="${t('bk.template')}">${icon('settings')}<span>${t('bk.template')}</span></button>
     </div>
     <div class="bk-strip">${Array.from({ length: 7 }, (_, i) => addDays(s, i)).map(x => `<button class="${x === d ? 'on' : ''} ${x === today ? 'today' : ''}" data-plgo="${x}"><span>${fmtDow(x)}</span><b>${+x.slice(8)}</b></button>`).join('')}</div>
