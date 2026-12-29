@@ -960,7 +960,7 @@ body.kb-open .pn-wrap { padding-bottom: 200px; }
 .bk-join:hover { background: var(--accent-soft); color: var(--accent-text); }
 @media (max-width: 760px) {
   .bk { grid-template-columns: 1fr; }
-  .bk-tpl span { display: none; }
+  .bk-tpl span, .plan a.btn span { display: none; }
   .bk-dh { position: static; border-bottom: 0; padding: 4px 8px 0 12px; font-size: .8125rem; color: var(--muted); }
   .bk-list .bk-seg { grid-template-columns: 92px minmax(0, 1fr); }
   .bk-list .bk-gap .bk-time { width: 92px; }
