@@ -22,13 +22,15 @@ export function renderTrash(el, st, ctx) {
 export async function renderConflicts(el, st, ctx) {
   const list = await sync.getConflicts();
   const fname = f => ({ '*': t('entry.title'), body: t('nav.notes'), title: t('entry.title'), date: t('entry.date'), time: t('entry.time'), deleted: t('entry.delete'), 'deleted-remote': t('entry.delete') }[f] || f);
-  const ctitle = c => c.kind === 'plan' ? (c.recId === 'template' ? t('bk.template') : t('bk.dayTitle', { d: shortDate(c.recId) })) : c.title || t('entry.untitled');
+  const ctitle = c => c.kind === 'plan' ? (c.recId === 'template' ? t('bk.template') : t('bk.dayTitle', { d: shortDate(c.recId) })) : c.kind === 'day' ? t('pl.sum') + ' · ' + shortDate(c.recId) : c.title || t('entry.untitled');
+  // Рецензії: показуємо всі тексти з іншої версії
+  const otherText = o => [o.title, o.body, ...[o, ...Object.keys(o).filter(k => k.startsWith('r_')).map(k => o[k])].flatMap(r => ['liked', 'disliked', 'free'].filter(k => r && r[k]).map(k => t('rv.' + k) + ': ' + r[k]))].filter(Boolean).join('\n\n');
   el.innerHTML = `<div class="card"><h3>${t('conf.title')}</h3>
     ${list.length ? list.map(c => `<div class="conf">
       <div class="conf-h"><b>${esc(ctitle(c))}</b><span class="muted">${esc(relTime(c.at))}</span></div>
       <p>${esc(t('conf.desc', { t: ctitle(c), w: c.winner === 'local' ? t('conf.local') : t('conf.remote') }))}</p>
       <p class="muted">${esc(t('conf.fields', { f: c.fields.map(fname).join(', ') }))}</p>
-      ${c.other ? `<details><summary>${t('misc.show')}</summary><pre class="conf-pre">${esc((c.other.title ? c.other.title + '\n\n' : '') + (c.other.body || ''))}</pre></details>` : ''}
+      ${c.other ? `<details><summary>${t('misc.show')}</summary><pre class="conf-pre">${esc(otherText(c.other))}</pre></details>` : ''}
       <div class="row-end">${c.other ? `<button class="btn sm" data-crestore="${c.id}">${t('conf.restore')}</button>` : ''}<button class="btn-text sm" data-cdismiss="${c.id}">${t('conf.dismiss')}</button></div>
     </div>`).join('') : `<p class="empty-t">${t('conf.empty')}</p>`}</div>`;
   el.onclick = async e => {
@@ -38,6 +40,7 @@ export async function renderConflicts(el, st, ctx) {
       const { updatedAt, updatedBy, ...data } = c.other;
       if (c.kind === 'subject') await store.updateSubject(c.space, c.recId, data);
       else if (c.kind === 'folder') await store.updateFolder(c.space, c.recId, data);
+      else if (c.kind === 'day') await store.restoreDay(c.recId, data);
       else if (c.kind === 'plan') await store.savePlan(c.recId, data);
       else if (store.entry(c.space, c.recId)) await store.updateEntry(c.space, c.recId, data);
       else await store.createEntry({ ...data }, c.space);

@@ -7,7 +7,7 @@ import { parse, serialize, canon } from './format.js';
 import { merge3 } from './merge.js';
 import { gitBlobSha, utf8, fromUtf8, b64ToBytes, bytesToB64, deepEqual, uid, nowISO } from './util.js';
 
-const KINDS = [['entries/', 'entry', /^entries\/([\w-]+)\.md$/], ['subjects/', 'subject', /^subjects\/([\w-]+)\.md$/], ['folders/', 'folder', /^folders\/([\w-]+)\.md$/], ['plans/', 'plan', /^plans\/([\w-]+)\.md$/], ['assets/', 'asset', /^assets\/([\w-]+)\.(\w+)$/]];
+const KINDS = [['entries/', 'entry', /^entries\/([\w-]+)\.md$/], ['subjects/', 'subject', /^subjects\/([\w-]+)\.md$/], ['folders/', 'folder', /^folders\/([\w-]+)\.md$/], ['plans/', 'plan', /^plans\/([\w-]+)\.md$/], ['days/', 'day', /^days\/([\w-]+)\.md$/], ['assets/', 'asset', /^assets\/([\w-]+)\.(\w+)$/]];
 const kindOf = path => { for (const [, k, re] of KINDS) { const m = re.exec(path); if (m) return { kind: k, id: m[1], ext: m[2] }; } return null; };
 const MIME = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml' };
 

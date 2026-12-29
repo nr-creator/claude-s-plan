@@ -6,6 +6,7 @@ import { t, fmtDow } from '../i18n.js';
 import { todayYmd, addDays, startOfWeek, isoDow, timeToMin, minToTime, nowMin } from '../util.js';
 import { itemsIn, itemsOn, colorOf, openKey, spaceMark } from '../cal.js';
 import { plainText } from '../md.js';
+import { moodHtml, hasText } from './review.js';
 import { esc, icon, h, $, menu, modal, toast, isNarrow, dayLabel, fmtRange } from '../ui.js';
 
 const TEMPLATE = 'template';
@@ -79,13 +80,17 @@ function segHtml(date, s, opts = {}) {
   const rest = s.items.filter(it => it !== main && (it.e.block || !opts.blocksOnly));
   const now = date === todayYmd() && s.start <= nowMin() && s.end > nowMin();
   const title = main ? main.e.title || segName(s) || t('entry.untitled') : segName(s);
+  const passed = date < todayYmd() || (date === todayYmd() && s.start <= nowMin());
+  const rv = main ? store.review(date, main.e.id) : {};
+  const todos = main ? (main.e.body || '').match(/^\s*- \[[ xX]\]/gm) || [] : [];
   const note = main ? plainText(main.e.body || '', true).trim() : '';
   return `<div class="bk-seg ${s.rest ? 'rest' : ''} ${main ? 'filled' : ''} ${main && main.done ? 'done' : ''} ${now ? 'now' : ''}" role="button" tabindex="0"
       data-date="${date}" data-k="${s.k}" ${main ? `data-open="${esc(main.key)}"` : ''} style="--span:${s.n};${main ? `--c:${colorOf(main.e)}` : ''}">
     <div class="bk-top"><span class="bk-time">${segTime(s)}</span><button class="icon-btn sm bk-more" data-bkmenu aria-label="${t('nav.more')}">${icon('more')}</button></div>
-    <div class="bk-name">${main && main.e.task ? `<button class="check ${main.done ? 'on' : ''}" data-check="${esc(main.key)}" aria-label="${t('entry.done')}">${icon('check')}</button>` : ''}<span>${title ? esc(title) : `<em>${t('bk.empty')}</em>`}</span></div>
+    <div class="bk-name">${main ? `<button class="check ${main.done ? 'on' : ''}" data-check="${esc(main.key)}" aria-label="${t('entry.done')}">${icon('check')}</button>` : ''}<span>${title ? esc(title) : `<em>${t('bk.empty')}</em>`}</span>${todos.length ? `<small class="bk-todo">${icon('todo')}${todos.filter(x => /x\]/i.test(x)).length}/${todos.length}</small>` : ''}${!opts.mood && rv.mood ? `<span class="bk-md m${rv.mood}" title="${t('rv.mood.' + rv.mood)}">${icon('mood' + rv.mood)}</span>` : ''}</div>
     ${note ? `<div class="bk-note">${esc(note.slice(0, 300))}</div>` : ''}
     ${rest.length ? `<div class="bk-items">${rest.map(chip).join('')}</div>` : ''}
+    ${opts.mood && passed ? `<div class="bk-rate">${moodHtml(rv.mood, 'data-bkmood')}<button class="btn-text sm" data-bkreview>${icon('notes')}${t(hasText(rv) ? 'rv.open' : 'rv.add')}</button></div>` : ''}
   </div>`;
 }
 
@@ -110,22 +115,34 @@ export function blocksHtml(from, to, cursor) {
   return `${strip}<div class="bk" style="--cols:${days.length}">${cols}</div>`;
 }
 
+// Список блоків для екрана «План»
+export function dayList(d) {
+  const { segs, loose } = fill(d, itemsIn(d, d));
+  const main = segs.map(s => s.items.find(it => it.e.block)).filter(Boolean);
+  return {
+    html: segs.map(s => segHtml(d, s, { mood: true })).join('') + (loose.length ? `<div class="bk-loose"><span>${t('bk.outside')}</span>${loose.map(chip).join('')}</div>` : ''),
+    done: main.filter(it => it.done).length, total: main.length,
+  };
+}
+
 // Картка на «Сьогодні»
 export function todayCard() {
   if (!store.settings.blocksToday) return '';
   const d = todayYmd();
   const { segs } = fill(d, itemsIn(d, d));
-  return `<section class="bk-today card"><div class="card-h"><h3>${t('bk.today')}</h3><span><a class="btn-text sm" href="#/cal/blocks/${d}">${t('bk.week')}</a><button class="icon-btn sm" data-bktpl title="${t('bk.template')}" aria-label="${t('bk.template')}">${icon('settings')}</button></span></div>
+  return `<section class="bk-today card"><div class="card-h"><h3>${t('bk.today')}</h3><span><a class="btn-text sm" href="#/plan/${d}">${t('pl.open')}</a><button class="icon-btn sm" data-bktpl title="${t('bk.template')}" aria-label="${t('bk.template')}">${icon('settings')}</button></span></div>
     <div class="bk-list">${segs.map(s => segHtml(d, s, { blocksOnly: true })).join('')}</div></section>`;
 }
 
 let creating = false;
-async function openSeg(date, k, ctx) {
+async function openSeg(date, k, ctx, mood) {
   if (creating) return; creating = true;
   try {
     const s = plan.segments(planFor(date))[k];
-    const e = await store.createEntry({ title: '', date, time: minToTime(s.start), end: plan.endTime(s.end), block: true });
-    ctx.open(openKey(e), { isNew: true, focus: 'title' });
+    const e = await store.createEntry({ title: mood ? segName(s) : '', date, time: minToTime(s.start), end: plan.endTime(s.end), block: true });
+    // Оцінити можна й незаповнений блок, наприклад відпочинок: тоді запис з'являється без відкриття панелі
+    if (mood) await store.saveReview(date, e.id, { mood });
+    else ctx.open(openKey(e), { isNew: true, focus: 'title' });
   } finally { creating = false; }
 }
 
@@ -136,6 +153,15 @@ export function onClick(e, ctx) {
   const m = hit('[data-bkmenu]');
   if (m) { const s = m.closest('.bk-seg'); segMenu(m, s.dataset.date, +s.dataset.k, ctx); return stop(); }
   if (hit('[data-bktpl]')) { planEditor(null, ctx); return stop(); }
+  const mb = hit('[data-bkmood] [data-mood]');
+  if (mb) {
+    const s = mb.closest('.bk-seg'), v = +mb.dataset.mood;
+    if (!s.dataset.open) openSeg(s.dataset.date, +s.dataset.k, ctx, v);
+    else { const id = s.dataset.open.split('|')[1]; store.saveReview(s.dataset.date, id, { mood: store.review(s.dataset.date, id).mood === v ? null : v }); }
+    return stop();
+  }
+  const rv = hit('[data-bkreview]');
+  if (rv && rv.closest('.bk-seg').dataset.open) { ctx.open(rv.closest('.bk-seg').dataset.open, { focus: 'review' }); return stop(); }
   const day = hit('[data-bkday]'); if (day) { planEditor(day.dataset.bkday, ctx); return stop(); }
   const go = hit('[data-bkgo]'); if (go) { ctx.go('#/cal/blocks/' + go.dataset.bkgo, { replace: true }); return stop(); }
   if (hit('[data-open], [data-check]')) return false; // відкриє оболонка
@@ -163,14 +189,17 @@ const segOf = (e, date) => {
   const span = plan.blockSpan(e, cfg);
   return span ? plan.segments(planFor(date)).find(s => span[0] >= s.i && span[0] < s.i + s.n) || null : null;
 };
-export function panelBar(e, date) {
+export function panelBar(e, date, key) {
   const s = e.block && date && segOf(e, date); if (!s) return '';
   const last = s.k === planFor(date).groups.length - 1;
+  const done = e.repeat ? (e.doneDates || []).includes(date) : !!e.done;
   const b = (k, l) => `<button class="btn sm" data-bkact="${k}">${t(l)}</button>`;
-  return `<div class="bk-bar"><span>${icon('clock')}<b>${segTime(s)}</b>${esc(loadText(s))}</span>
+  return `<div class="bk-bar"><button class="bk-done ${done ? 'on' : ''}" data-check="${esc(key)}" aria-pressed="${done}"><span class="check ${done ? 'on' : ''}">${icon('check')}</span>${t('entry.done')}</button><span>${icon('clock')}<b>${segTime(s)}</b>${esc(loadText(s))}</span>
     <div>${s.k > 0 ? b('prev', 'bk.mergePrev') : ''}${last ? '' : b('next', 'bk.mergeNext')}${s.n > 1 ? b('split', 'bk.split') : ''}</div></div>`;
 }
 export const panelAct = (e, date, what) => { const s = segOf(e, date); return s && act(date, s.k, what); };
+// Рецензія з'являється, щойно блок почався
+export const canReview = (e, date) => !!(e.block && date && e.time && (date < todayYmd() || (date === todayYmd() && timeToMin(e.time) <= nowMin())));
 // Назва відрізка з шаблону: підказка в порожній назві, і вона ж стає назвою, якщо лишити поле порожнім, але додати нотатки
 export const defaultTitle = (e, date) => { const s = e.block && date && segOf(e, date); return s ? segName(s) : ''; };
 

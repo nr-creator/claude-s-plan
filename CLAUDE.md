@@ -69,13 +69,15 @@ Read this first in a new chat. It is the working memory of the project: what exi
   - A filled block is an ordinary entry with `block: true` whose `time`/`end` equal the segment's bounds. No slot number is stored: `blockSpan` derives it, and an entry dragged off the grid becomes a plain event.
   - Records of kind `plan` in the personal space: `plans/template.md` (with `history: [{until, …}]`, so past days keep their old layout) and `plans/<date>.md` for a day with its own layout.
   - Any layout change goes through `saveTemplate` / `saveDay`, which move block entries with `retime`. Merging never fuses two entries.
+  - Reviews live in records of kind `day`: `days/<date>.md` with day-level `mood` (1–5), `liked`, `disliked`, `free`, and one `r_<entryId>` field per block, so reviews written on two devices merge field by field. `store.review` / `store.saveReview`.
+  - `js/views/plan.js` is the «План» screen (`#/plan/<date>`). `js/views/review.js` keeps its DOM element alive across re-renders so typing is not interrupted.
   - Sync head meta stores `k` (number of known kinds): an upgraded app re-reads the tree once, so new kinds are not missed.
 - **Other modules.**
   - `ics.js` + `zip.js` + `views/ics-ui.js`: Google Calendar import (.zip/.ics, time zones, RRULE/EXDATE/RECURRENCE-ID, dedupe by `icsUid`) and export.
   - `transfer.js` + `qr.js`: device setup via a QR/link `#setup=…`, deflated and optionally AES-GCM encrypted with a PIN (PBKDF2).
   - `search.js`: Ctrl+K palette with entries, subjects, folders, `#tags`, dates and commands.
   - `app.js`: shell, hash routes, panel, shortcuts, swipes, reminders, SW registration, startup cleanup of blank notes.
-- **Routes:** `#/today`, `#/cal/<day|week|month>/<date>`, `#/notes`, `#/subjects`, `#/subject/<id>`, `#/settings`, `#/appearance`, `#/trash`, `#/conflicts`. Opening an entry appends `?open=<space>|<id>[|<occurrence>]` (Back closes it).
+- **Routes:** `#/today`, `#/plan/<date>`, `#/cal/<day|week|month|blocks>/<date>`, `#/notes`, `#/subjects`, `#/subject/<id>`, `#/settings`, `#/appearance`, `#/trash`, `#/conflicts`. Opening an entry appends `?open=<space>|<id>[|<occurrence>]` (Back closes it).
 - **Debug handle:** `window.__plan = { store, sync, state }`. Tests use it heavily.
 
 ## 4. Tests

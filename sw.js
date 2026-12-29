@@ -7,7 +7,7 @@ const FILES = [
   'js/app.js', 'js/cal.js', 'js/db.js', 'js/editor.js', 'js/format.js', 'js/github.js', 'js/i18n.js', 'js/icons.js',
   'js/image.js', 'js/ics.js', 'js/math.js', 'js/md.js', 'js/merge.js', 'js/parse.js', 'js/plan.js', 'js/qa.js', 'js/qr.js', 'js/recur.js',
   'js/search.js', 'js/store.js', 'js/sync.js', 'js/theme.js', 'js/transfer.js', 'js/ui.js', 'js/util.js', 'js/zip.js',
-  'js/views/appearance.js', 'js/views/blocks.js', 'js/views/calendar.js', 'js/views/entry.js', 'js/views/ics-ui.js', 'js/views/misc.js', 'js/views/notes.js',
+  'js/views/appearance.js', 'js/views/blocks.js', 'js/views/calendar.js', 'js/views/entry.js', 'js/views/ics-ui.js', 'js/views/misc.js', 'js/views/notes.js', 'js/views/plan.js', 'js/views/review.js',
   'js/views/settings.js', 'js/views/subject.js', 'js/views/today.js',
 ];
 

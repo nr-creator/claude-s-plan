@@ -1,5 +1,11 @@
 // Власні контурні іконки (24×24, колір = колір тексту). Жодних емодзі.
 const P = {
+  plan: '<rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="M4 9h16M4 15.5h16M7.5 6.2h5M7.5 12.2h8"/>',
+  mood1: '<circle cx="12" cy="12" r="8.5"/><path d="M9 9.6v.6M15 9.6v.6" stroke-width="2.2"/><path d="M7.8 16.6c1-2.3 2.5-3.2 4.2-3.2s3.2.9 4.2 3.2"/>',
+  mood2: '<circle cx="12" cy="12" r="8.5"/><path d="M9 9.6v.6M15 9.6v.6" stroke-width="2.2"/><path d="M8.8 15.8c.9-1 2-1.4 3.2-1.4s2.3.4 3.2 1.4"/>',
+  mood3: '<circle cx="12" cy="12" r="8.5"/><path d="M9 9.6v.6M15 9.6v.6" stroke-width="2.2"/><path d="M8.8 15h6.4"/>',
+  mood4: '<circle cx="12" cy="12" r="8.5"/><path d="M9 9.6v.6M15 9.6v.6" stroke-width="2.2"/><path d="M8.8 14.2c.9 1 2 1.4 3.2 1.4s2.3-.4 3.2-1.4"/>',
+  mood5: '<circle cx="12" cy="12" r="8.5"/><path d="M9 9.6v.6M15 9.6v.6" stroke-width="2.2"/><path d="M7.6 13.4h8.8c-.4 2.5-2.2 3.9-4.4 3.9s-4-1.4-4.4-3.9z"/>',
   calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/>',
   today: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/><rect x="7.5" y="12.5" width="4" height="4" rx="1" fill="currentColor" stroke="none"/>',
   notes: '<path d="M6 3.5h8.5L19 8v12.5H6z"/><path d="M14 3.5V8h5M9 12.5h7M9 16h5"/>',

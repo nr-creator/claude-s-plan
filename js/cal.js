@@ -22,7 +22,7 @@ export function itemsIn(from, to, filter) {
     if (filter && !filter(e)) continue;
     for (const d of occurrences(e, from, to)) {
       const span = e.endDate && e.endDate > e.date ? diffDays(e.date, e.endDate) : 0;
-      const done = e.task && (e.repeat ? (e.doneDates || []).includes(d) : !!e.done);
+      const done = (e.task || e.block) && (e.repeat ? (e.doneDates || []).includes(d) : !!e.done);
       out.push({ e, date: d, endDate: span ? addDays(d, span) : d, done, note: kids.get(e.id + '|' + d), key: openKey(e, e.repeat ? d : null) });
     }
   }

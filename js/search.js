@@ -78,6 +78,7 @@ export function openPalette(ctx, initial = '') {
     { l: t('cmd.day'), i: 'calendar', k: 'D', run: () => ctx.go('#/cal/day/' + ctx.state.cursor) },
     { l: t('cmd.week'), i: 'calendar', k: 'W', run: () => ctx.go('#/cal/week/' + ctx.state.cursor) },
     { l: t('cmd.month'), i: 'calendar', k: 'M', run: () => ctx.go('#/cal/month/' + ctx.state.cursor) },
+    { l: t('nav.plan'), i: 'plan', k: 'P', run: () => ctx.go('#/plan') },
     { l: t('cmd.blocks'), i: 'grid', k: 'B', run: () => ctx.go('#/cal/blocks/' + ctx.state.cursor) },
     { l: t('cmd.template'), i: 'settings', run: async () => (await import('./views/blocks.js')).planEditor(null, ctx) },
     { l: t('cmd.newSubject'), i: 'book', run: () => ctx.newSubjectModal() },

@@ -9,7 +9,8 @@ import { tagsOf, allTags, folderPrompt } from './notes.js';
 import { isoDow, todayYmd, addDays, debounce, timeToMin, minToTime, norm } from '../util.js';
 import { esc, icon, h, $, $$, popover, menu, pickDate, toast, confirmBox, cvar, COLORS, spaceLabel, shortDate, dayLabel, isNarrow, locale, spaceIcon } from '../ui.js';
 import { compressImage } from '../image.js';
-import { panelBar, panelAct, defaultTitle } from './blocks.js';
+import { mountReview } from './review.js';
+import { panelBar, panelAct, defaultTitle, canReview } from './blocks.js';
 import { colorOf } from '../cal.js';
 
 export function openPanel(host, key, ctx) {
@@ -22,6 +23,7 @@ export function openPanel(host, key, ctx) {
   let note = isOcc ? findClassNote(e, occ) : null;
   let creatingNote = null;
   let titleSave = null;
+  let review = null;
   const el = h('<div class="pn"></div>');
   host.innerHTML = ''; host.appendChild(el);
 
@@ -49,10 +51,11 @@ export function openPanel(host, key, ctx) {
               <div class="occ-m">${esc(dayLabel(occ))}${e.time ? ' · ' + esc(e.time + (e.end ? '–' + e.end : '')) : ''}${e.location ? ' · ' + esc(e.location) : ''}</div>
               <div class="seg sm"><button class="${tab === 'note' ? 'on' : ''}" data-tab="note">${icon('notes')}${t('entry.classNote')}</button><button class="${tab === 'entry' ? 'on' : ''}" data-tab="entry">${icon('repeat')}${t('entry.series')}</button></div>
             </div>` : ''}
-          ${tab === 'entry' ? `<textarea class="pn-title" rows="1" placeholder="${esc(defaultTitle(e, occ || e.date) || t('entry.untitled'))}" spellcheck="true">${esc(e.title || '')}</textarea>
-          <div class="bk-slot">${panelBar(e, occ || e.date)}</div>
-          <div class="props">${propsHtml(e, s, sp)}</div>` : ''}
+          ${tab === 'entry' ? `<textarea class="pn-title" rows="1" placeholder="${esc(defaultTitle(e, occ || e.date) || t('entry.untitled'))}" spellcheck="true">${esc(e.title || '')}</textarea>` : ''}
+          <div class="bk-slot">${panelBar(e, occ || e.date, key)}</div>
+          ${tab === 'entry' ? `<div class="props">${propsHtml(e, s, sp)}</div>` : ''}
           <div class="pn-editor"></div>
+          <div class="rv-slot"></div>
           <footer class="pn-foot"></footer>
         </div>
         <aside class="pn-outline"></aside>
@@ -68,6 +71,16 @@ export function openPanel(host, key, ctx) {
     }
     mountEditor(cur);
     footer();
+    reviewSlot();
+  }
+  // Серія без вибраної дати рецензії не має: вона завжди про конкретний день
+  function reviewSlot() {
+    const date = occ || (e.repeat ? null : e.date), slot = $('.rv-slot', el);
+    if (review && review.date !== date) { review.flush(); review = null; }
+    if (!canReview(e, date)) { slot.innerHTML = ''; return; }
+    if (!review) review = mountReview(date, id, t('rv.title'));
+    if (review.el.parentElement !== slot) slot.replaceChildren(review.el);
+    review.refresh();
   }
 
   function mountEditor(cur) {
@@ -103,7 +116,7 @@ export function openPanel(host, key, ctx) {
       addImage: async file => { const { bytes, ext, mime } = await compressImage(file); return store.addAsset((target() || e).space, bytes, ext, mime); },
       imageURL: ref => store.assetURL((target() || e).space, ref),
     });
-    if (ctx.focus === 'body' || (isOcc && tab === 'note')) setTimeout(() => editor && editor.focus(true), 30);
+    if (ctx.focus === 'body' || (isOcc && tab === 'note' && ctx.focus !== 'review')) setTimeout(() => editor && editor.focus(true), 30);
   }
 
   function propsHtml(e, s, sp) {
@@ -308,6 +321,7 @@ export function openPanel(host, key, ctx) {
   });
 
   draw();
+  if (ctx.focus === 'review' && review) setTimeout(() => { if (!review) return; review.el.scrollIntoView({ block: 'center' }); $('textarea', review.el).focus({ preventScroll: true }); }, 60);
   if (!isOcc && ctx.focus === 'title') setTimeout(() => { const ti = $('.pn-title', el); ti && ti.focus(); }, 30);
 
   return {
@@ -321,7 +335,8 @@ export function openPanel(host, key, ctx) {
       if (isOcc) note = findClassNote(e, occ) || note;
       const props = $('.props', el);
       if (props) props.innerHTML = propsHtml(e, store.subjectById(e.subject), store.space(e.space));
-      const slot = $('.bk-slot', el); if (slot) slot.innerHTML = panelBar(e, occ || e.date);
+      const slot = $('.bk-slot', el); if (slot) slot.innerHTML = panelBar(e, occ || e.date, key);
+      reviewSlot();
       const title = $('.pn-title', el);
       if (title && document.activeElement !== title && title.value !== (e.title || '')) title.value = e.title || '';
       const cur = target();
@@ -331,6 +346,7 @@ export function openPanel(host, key, ctx) {
     },
     close() {
       if (titleSave) { const ti = $('.pn-title', el); const cur = store.entry(spaceId, id); titleSave.cancel(); if (ti && cur && ti.value !== (cur.title || '')) store.updateEntry(spaceId, id, { title: ti.value }); }
+      if (review) review.flush();
       if (editor) { editor.flush(); editor.destroy(); editor = null; }
       // Порожній запис (без назви, тексту, дати) не залишаємо, хоч би як він з'явився
       const fresh = store.entry(spaceId, id);

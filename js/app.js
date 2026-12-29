@@ -9,6 +9,7 @@ import { mountQuickAdd } from './qa.js';
 import { openPalette } from './search.js';
 import { itemsIn, toggleDone, openKey } from './cal.js';
 import * as todayView from './views/today.js';
+import * as planView from './views/plan.js';
 import * as calView from './views/calendar.js';
 import * as notesView from './views/notes.js';
 import * as subjView from './views/subject.js';
@@ -18,7 +19,7 @@ import { openPanel } from './views/entry.js';
 import * as lookView from './views/appearance.js';
 import * as theme from './theme.js';
 
-const state = { route: 'today', calView: 'week', cursor: todayYmd(), subjectId: null, notesSubject: 'all', open: null, miniCursor: todayYmd() };
+const state = { route: 'today', calView: 'week', cursor: todayYmd(), planDay: todayYmd(), subjectId: null, notesSubject: 'all', open: null, miniCursor: todayYmd() };
 let panel = null, panelFull = false, openedByPush = false, qa = null, installPrompt = null, renderQueued = false;
 
 const ctx = {
@@ -64,15 +65,17 @@ function parseHash() {
     state.calView = ['day', 'week', 'month', 'blocks'].includes(parts[1]) ? parts[1] : state.calView;
     if (/^\d{4}-\d{2}-\d{2}$/.test(parts[2] || '')) state.cursor = parts[2];
   }
+  if (r === 'plan') state.planDay = /^\d{4}-\d{2}-\d{2}$/.test(parts[1] || '') ? parts[1] : todayYmd();
   if (r === 'subject') state.subjectId = parts[1];
 }
 const pathOnly = () => location.hash.split('?')[0] || '#/today';
 function onRoute() {
-  const prevRoute = state.route + state.calView + state.cursor + state.subjectId;
+  const where = () => state.route + state.calView + state.cursor + state.planDay + state.subjectId;
+  const prevRoute = where();
   parseHash();
   if (state.open && (!panel || panel.key !== state.open)) mountPanel(state.open);
   if (!state.open && panel) unmountPanel();
-  if (prevRoute !== state.route + state.calView + state.cursor + state.subjectId || !$('#view').childElementCount) render(true);
+  if (prevRoute !== where() || !$('#view').childElementCount) render(true);
   else render();
 }
 
@@ -84,6 +87,7 @@ function shell() {
       <div class="rail-top"><span class="brand">${logo()}<b>${t('app.name')}</b></span><button class="icon-btn sm only-wide" data-act="collapse" title="${t('top.collapse')} (Ctrl+\\)" aria-label="${t('top.collapse')}">${icon('outdent')}</button></div>
       <nav class="rail-nav">
         <a href="#/today" data-nav="today">${icon('today')}<span>${t('nav.today')}</span><b class="nav-count" id="todayCount"></b></a>
+        <a href="#/plan" data-nav="plan">${icon('plan')}<span>${t('nav.plan')}</span></a>
         <a href="#/cal/week/${todayYmd()}" data-nav="cal">${icon('calendar')}<span>${t('nav.calendar')}</span></a>
         <a href="#/notes" data-nav="notes">${icon('notes')}<span>${t('nav.notes')}</span></a>
         <a href="#/subjects" data-nav="subjects">${icon('book')}<span>${t('nav.subjects')}</span></a>
@@ -111,7 +115,8 @@ function shell() {
   </div>
   <nav class="tabs" id="tabs">
     <a href="#/today" data-nav="today">${icon('today')}<span>${t('nav.today')}</span></a>
-    <a href="#/cal/week/${todayYmd()}" data-nav="cal">${icon('calendar')}<span>${t('nav.calendar')}</span></a>
+    <a href="#/plan" data-nav="plan">${icon('plan')}<span>${t('nav.plan')}</span></a>
+        <a href="#/cal/week/${todayYmd()}" data-nav="cal">${icon('calendar')}<span>${t('nav.calendar')}</span></a>
     <a href="#/notes" data-nav="notes">${icon('notes')}<span>${t('nav.notes')}</span></a>
     <a href="#/subjects" data-nav="subjects">${icon('book')}<span>${t('nav.subjects')}</span></a>
     <button data-act="search">${icon('search')}<span>${t('nav.search')}</span></button>
@@ -133,11 +138,13 @@ function render(routeChanged) {
   if (grid && !routeChanged) state.scrollMin = (grid.scrollTop + 8) / hh * 60;
   else if (routeChanged) state.scrollMin = null;
   const scroll = routeChanged ? 0 : view.scrollTop;
+  if (state.route !== 'plan') planView.leave();
   view.onclick = null; view.onsubmit = null; view.onchange = null;
   const r = state.route;
   document.body.dataset.route = r;
   let title = '', sub = '';
   if (r === 'today') { title = t('nav.today'); sub = dayLabel(todayYmd()) === t('agenda.today') ? fmtDate(todayYmd(), { weekday: 'long', day: 'numeric', month: 'long' }) : ''; todayView.render(view, state, ctx); welcome(view); }
+  else if (r === 'plan') { title = t('nav.plan'); sub = dayLabel(state.planDay); planView.render(view, state, ctx); }
   else if (r === 'cal') { title = t('nav.calendar'); calView.render(view, state, { ...ctx, rerender: () => render() }); }
   else if (r === 'notes') { title = t('nav.notes'); notesView.render(view, state, { ...ctx, rerender: () => render() }); }
   else if (r === 'subjects') { title = t('nav.subjects'); subjView.renderList(view, state, ctx); }
@@ -336,8 +343,10 @@ function keyboard() {
     if (k === '/' ) { e.preventDefault(); openPalette(ctx); }
     else if (k === 'n' || k === 'N') { e.preventDefault(); if (e.shiftKey) newNote(); else showQa(); }
     else if (k === 't' || k === 'T') { e.preventDefault(); ctx.go(state.route === 'cal' ? `#/cal/${state.calView}/${todayYmd()}` : '#/today'); }
+    else if (k === 'p' || k === 'P') { e.preventDefault(); ctx.go('#/plan'); }
     else if ('dwmb'.includes(k.toLowerCase()) && k.length === 1) { e.preventDefault(); ctx.go(`#/cal/${{ d: 'day', w: 'week', m: 'month', b: 'blocks' }[k.toLowerCase()]}/${state.cursor}`); }
     else if ((k === 'ArrowLeft' || k === 'ArrowRight' || k === 'j' || k === 'k') && state.route === 'cal' && !panel) { e.preventDefault(); ctx.go(`#/cal/${state.calView}/${calView.step(state.calView, state.cursor, k === 'ArrowRight' || k === 'j' ? 1 : -1)}`, { replace: true }); }
+    else if ((k === 'ArrowLeft' || k === 'ArrowRight') && state.route === 'plan' && !panel) { e.preventDefault(); ctx.go('#/plan/' + addDays(state.planDay, k === 'ArrowRight' ? 1 : -1), { replace: true }); }
     else if (k === ',') { e.preventDefault(); ctx.go('#/settings'); }
   });
 }
@@ -419,7 +428,7 @@ async function boot() {
   reminders();
   // Просимо браузер не видаляти дані при нестачі місця
   store.on('dirty', () => { if (navigator.storage && navigator.storage.persist && !boot.persistAsked) { boot.persistAsked = true; navigator.storage.persist().catch(() => {}); } });
-  setInterval(() => { if (state.route === 'today' || state.route === 'cal') scheduleRender(); }, 60000);
+  setInterval(() => { if (['today', 'cal', 'plan'].includes(state.route)) scheduleRender(); }, 60000);
   window.__plan = { store, sync, state };
 }
 boot().catch(e => { console.error(e); document.body.innerHTML = `<pre style="padding:20px;white-space:pre-wrap">${esc(e.stack || e.message)}</pre>`; });

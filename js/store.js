@@ -59,7 +59,7 @@ export function toggleSpaceVisible(id) {
 
 // ---- Записи ----
 export const keyOf = (spaceId, path) => `${spaceId}/${path}`;
-export const pathFor = (kind, id, ext) => kind === 'entry' ? `entries/${id}.md` : kind === 'subject' ? `subjects/${id}.md` : kind === 'folder' ? `folders/${id}.md` : kind === 'plan' ? `plans/${id}.md` : `assets/${id}.${ext}`;
+export const pathFor = (kind, id, ext) => kind === 'entry' ? `entries/${id}.md` : kind === 'subject' ? `subjects/${id}.md` : kind === 'folder' ? `folders/${id}.md` : kind === 'plan' ? `plans/${id}.md` : kind === 'day' ? `days/${id}.md` : `assets/${id}.${ext}`;
 export const allRecs = () => recs.values();
 export const getRec = key => recs.get(key);
 export const recFor = (spaceId, kind, id) => {
@@ -217,9 +217,21 @@ export async function savePlan(id, fields) {
 }
 export async function removePlan(id) { const r = recFor(personalSpace().id, 'plan', id); if (r) await purgeRec(r); }
 
+// ---- Оцінки й рецензії. Один файл на день: поля дня (mood, liked, disliked, free) і r_<id запису> для кожного блоку.
+// Окреме поле на блок потрібне, щоб рецензії, написані на різних пристроях, зливалися, а не затирали одна одну ----
+const dayRec = date => { const r = recFor(personalSpace().id, 'day', date); return r && !r.purge ? r.data : null; };
+export function review(date, id) { const d = dayRec(date) || {}; return (id ? d['r_' + id] : d) || {}; }
+export async function saveReview(date, id, patch, opts) {
+  const sp = personalSpace().id, old = dayRec(date);
+  let fields = patch;
+  if (id) { const r = canon({ ...review(date, id), ...patch }); fields = { ['r_' + id]: Object.keys(r).length ? r : null }; }
+  await writeRec(sp, 'day', stamp(sp, { ...(old || {}), ...fields, id: date }, !old), opts);
+}
+export const restoreDay = async (date, data) => { const sp = personalSpace().id; await writeRec(sp, 'day', stamp(sp, { ...(dayRec(date) || {}), ...data, id: date }, false)); };
+
 // ---- Порожні записи ----
 // Порожній = без назви, без тексту, без дати (або лише відкритий блок дня), не задача і не конспект заняття. Такі прибираємо автоматично.
-export const isBlank = e => !!e && !(e.title || '').trim() && !(e.body || '').replace(/&nbsp;/g, '').trim() && (!e.date || (e.block && !e.repeat && !e.subject && !e.location && !e.color)) && !e.task && !e.parent && !e.pinned;
+export const isBlank = e => !!e && !(e.title || '').trim() && !(e.body || '').replace(/&nbsp;/g, '').trim() && (!e.date || (e.block && !e.done && !Object.keys(review(e.date, e.id)).length && !e.repeat && !e.subject && !e.location && !e.color)) && !e.task && !e.parent && !e.pinned;
 export async function purgeBlank(exceptKey) {
   let n = 0;
   for (const r of [...recs.values()]) {

@@ -1,8 +1,12 @@
 // Дві мови інтерфейсу. t('ключ', {параметри}). Множина: форми через "|" (uk — 3 форми, en — 2), параметр n.
 const uk = {
   'app.name': "Claude's Plan",
+  'nav.plan': 'План', 'pl.open': 'Відкрити план', 'pl.day': 'Цей день', 'pl.done': 'Виконано {d} з {n}', 'pl.sum': 'Підсумок дня',
+  'rv.title': 'Рецензія', 'rv.add': 'Рецензія', 'rv.open': 'Рецензію записано', 'rv.mood': 'Оцінка',
+  'rv.mood.1': 'Погано', 'rv.mood.2': 'Не дуже', 'rv.mood.3': 'Нейтрально', 'rv.mood.4': 'Непогано', 'rv.mood.5': 'Чудово',
+  'rv.liked': 'Що сподобалось', 'rv.disliked': 'Що не сподобалось', 'rv.free': 'Вільні думки',
   'view.blocks': 'Блоки', 'cmd.blocks': 'Вигляд: блоки', 'cmd.template': 'Налаштувати шаблон дня',
-  'bk.template': 'Шаблон дня', 'bk.today': 'План на день', 'bk.week': 'Увесь тиждень', 'bk.empty': 'Вільний блок', 'bk.rest': 'Відпочинок',
+  'bk.template': 'Шаблон дня', 'bk.today': 'План на день', 'bk.empty': 'Вільний блок', 'bk.rest': 'Відпочинок',
   'bk.load': '{w} роботи + {p} паузи', 'bk.outside': 'Поза блоками', 'bk.onlyDay': 'Лише цей день: {d}',
   'bk.mergeNext': 'Поєднати з наступним', 'bk.mergePrev': 'Поєднати з попереднім', 'bk.split': 'Розділити', 'bk.join': 'Поєднати',
   'bk.toRest': 'Зробити відпочинком', 'bk.toWork': 'Зробити робочим',
@@ -166,8 +170,12 @@ const uk = {
 
 const en = {
   'app.name': "Claude's Plan",
+  'nav.plan': 'Plan', 'pl.open': 'Open the plan', 'pl.day': 'This day', 'pl.done': '{d} of {n} done', 'pl.sum': 'Day summary',
+  'rv.title': 'Review', 'rv.add': 'Review', 'rv.open': 'Review written', 'rv.mood': 'Rating',
+  'rv.mood.1': 'Bad', 'rv.mood.2': 'Not great', 'rv.mood.3': 'Neutral', 'rv.mood.4': 'Good', 'rv.mood.5': 'Great',
+  'rv.liked': 'What I liked', 'rv.disliked': 'What I did not like', 'rv.free': 'Free thoughts',
   'view.blocks': 'Blocks', 'cmd.blocks': 'View: blocks', 'cmd.template': 'Edit day template',
-  'bk.template': 'Day template', 'bk.today': 'Day plan', 'bk.week': 'Whole week', 'bk.empty': 'Free block', 'bk.rest': 'Rest',
+  'bk.template': 'Day template', 'bk.today': 'Day plan', 'bk.empty': 'Free block', 'bk.rest': 'Rest',
   'bk.load': '{w} of work + {p} of breaks', 'bk.outside': 'Outside blocks', 'bk.onlyDay': 'This day only: {d}',
   'bk.mergeNext': 'Merge with next', 'bk.mergePrev': 'Merge with previous', 'bk.split': 'Split', 'bk.join': 'Merge',
   'bk.toRest': 'Make it rest', 'bk.toWork': 'Make it work',
