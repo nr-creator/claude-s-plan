@@ -53,9 +53,16 @@ export async function saveTemplate(cfg, from) {
 // Дія над відрізком одного дня: next/prev — поєднати із сусіднім, split — розділити, rest — відпочинок чи робота
 function act(date, k, what) {
   const cfg = planFor(date), g = cfg.groups;
-  const groups = what === 'next' ? plan.mergeAt(g, k) : what === 'prev' ? plan.mergeAt(g, k - 1) : what === 'split' ? plan.splitAt(g, k) : plan.patchGroup(g, k, { rest: !g[k].rest });
+  const groups = what === 'next' ? plan.mergeAt(g, k) : what === 'prev' ? plan.mergeAt(g, k - 1) : what === 'split' ? plan.splitAt(g, k, plan.metrics(cfg).len) : plan.patchGroup(g, k, { rest: !g[k].rest });
   return saveDay(date, { ...cfg, groups });
 }
+
+// ---------- події календаря в блоках ----------
+const evSpan = it => { const a = timeToMin(it.e.time), b = it.e.end ? timeToMin(it.e.end) : a + 60; return [a, Math.min(1440, b > a ? b : a + 30)]; };
+const evTime = it => fmtRange(it.e.time, it.e.end);
+// Рішення діє, доки час події той самий
+const chosen = (date, it) => { const c = store.choice(date, it.e.id); return c && c.t === evTime(it) ? c.as : null; };
+const isEvent = it => it.e.time && !it.e.block && !it.done && it.endDate === it.date && (!it.e.task || it.e.end);
 
 // ---------- що лежить у відрізках ----------
 function fill(date, items) {
@@ -65,10 +72,17 @@ function fill(date, items) {
     if (!it.e.time) continue;
     // Повторюваний блок має час із шаблону. Якщо саме цей день зсунуто, шукаємо місце за номером блоку
     const span = own && it.e.block && it.e.repeat ? plan.blockSpan(it.e, templateFor(date)) : null;
-    const a = timeToMin(it.e.time), b = Math.max(a + 1, it.e.end ? timeToMin(it.e.end) : a + 60);
+    const [a, b] = evSpan(it);
     const hit = segs.filter(s => (span ? s.i < span[1] && s.i + s.n > span[0] : s.start < b && s.end > a));
     hit.forEach(s => s.items.push(it));
     if (!hit.length) loose.push(it);
+  }
+  for (const s of segs) s.main = s.items.find(it => it.e.block) || null;
+  // Подія, яку вибрано заняттям блоку, поводиться як заповнений блок: має галочку, оцінку й рецензію
+  for (const it of itemsOn(date, items)) {
+    if (!isEvent({ ...it, done: false }) || chosen(date, it) !== 'fill') continue;
+    const done = it.e.repeat ? (it.e.doneDates || []).includes(date) : !!it.e.done;
+    for (const s of plan.filledBy(segs, ...evSpan(it))) if (!s.main) { s.main = { ...it, done }; s.items = s.items.filter(x => x !== it); }
   }
   // Справи, що лягли у вільний проміжок перед блоком, показуємо саме там
   for (const s of segs) if (s.gap) { const g = gapOf(s); s.inGap = loose.filter(it => timeToMin(it.e.time) < g.end && (timeToMin(it.e.end) || timeToMin(it.e.time) + 60) > g.start); }
@@ -76,10 +90,11 @@ function fill(date, items) {
 }
 
 const gapOf = s => ({ start: s.start - s.gap, end: s.start });
-const chip = it => `<div class="chip-ev ${it.done ? 'done' : ''}" data-open="${esc(it.key)}" style="--c:${colorOf(it.e)}">${spaceMark(it.e)}<b>${esc(it.e.time)}</b>${esc(it.e.title || t('entry.untitled'))}</div>`;
+const chip = (it, conf) => `<div class="chip-ev ${it.done ? 'done' : ''} ${conf === true ? 'ev-conf' : ''}" data-open="${esc(it.key)}" style="--c:${colorOf(it.e)}">${conf === true ? icon('alert') : ''}${spaceMark(it.e)}<b>${esc(it.e.time)}</b>${esc(it.e.title || t('entry.untitled'))}</div>`;
 
 function segHtml(date, s, opts = {}) {
-  const main = s.items.find(it => it.e.block);
+  const main = s.main;
+  const open = date >= todayYmd() ? opts.conf || new Set() : new Set();
   const rest = s.items.filter(it => it !== main && (it.e.block || !opts.blocksOnly));
   const now = date === todayYmd() && s.start <= nowMin() && s.end > nowMin();
   const title = main ? main.e.title || segName(s) || t('entry.untitled') : segName(s);
@@ -88,13 +103,13 @@ function segHtml(date, s, opts = {}) {
   const todos = main ? (main.e.body || '').match(/^\s*- \[[ xX]\]/gm) || [] : [];
   const note = main ? plainText(main.e.body || '', true).trim() : '';
   const g = gapOf(s);
-  const gap = s.gap ? `<div class="bk-gap"><span class="bk-time">${segTime(g)}</span><div>${s.inGap.map(chip).join('') || `<span class="muted">${t('sh.free')}</span>`}</div><button class="icon-btn sm" data-bkungap="${s.k}" data-date="${date}" title="${t('sh.remove')}" aria-label="${t('sh.remove')}">${icon('x')}</button></div>` : '';
+  const gap = s.gap ? `<div class="bk-gap"><span class="bk-time">${segTime(g)}</span><div>${s.inGap.map(it => chip(it)).join('') || `<span class="muted">${t('sh.free')}</span>`}</div><button class="icon-btn sm" data-bkungap="${s.k}" data-date="${date}" title="${t('sh.remove')}" aria-label="${t('sh.remove')}">${icon('x')}</button></div>` : '';
   return `${gap}<div class="bk-seg ${s.rest ? 'rest' : ''} ${main ? 'filled' : ''} ${main && main.done ? 'done' : ''} ${now ? 'now' : ''}" role="button" tabindex="0"
       data-date="${date}" data-k="${s.k}" ${main ? `data-open="${esc(main.key)}"` : ''} style="--span:${s.n};${main ? `--c:${colorOf(main.e)}` : ''}">
     <div class="bk-top"><span class="bk-time">${segTime(s)}</span><button class="icon-btn sm bk-more" data-bkmenu aria-label="${t('nav.more')}">${icon('more')}</button></div>
     <div class="bk-name">${main ? `<button class="check ${main.done ? 'on' : ''}" data-check="${esc(main.key)}" aria-label="${t('entry.done')}">${icon('check')}</button>` : ''}<span>${title ? esc(title) : `<em>${t('bk.empty')}</em>`}</span>${todos.length ? `<small class="bk-todo">${icon('todo')}${todos.filter(x => /x\]/i.test(x)).length}/${todos.length}</small>` : ''}${!opts.mood && rv.mood ? `<span class="bk-md m${rv.mood}" title="${t('rv.mood.' + rv.mood)}">${icon('mood' + rv.mood)}</span>` : ''}</div>
     ${note ? `<div class="bk-note">${esc(note.slice(0, 300))}</div>` : ''}
-    ${rest.length ? `<div class="bk-items">${rest.map(chip).join('')}</div>` : ''}
+    ${rest.length ? `<div class="bk-items">${rest.map(it => chip(it, open.has(it.key))).join('')}</div>` : ''}
     ${opts.mood && passed ? `<div class="bk-rate">${moodHtml(rv.mood, 'data-bkmood')}<button class="btn-text sm" data-bkreview>${icon('notes')}${t(hasText(rv) ? 'rv.open' : 'rv.add')}</button></div>` : ''}
   </div>`;
 }
@@ -111,21 +126,25 @@ export function blocksHtml(from, to, cursor) {
     strip = `<div class="bk-strip">${Array.from({ length: 7 }, (_, i) => addDays(s, i)).map(d => `<button class="${d === cursor ? 'on' : ''} ${d === today ? 'today' : ''}" data-bkgo="${d}"><span>${esc(fmtDow(d))}</span><b>${+d.slice(8)}</b></button>`).join('')}</div>`;
   }
   const cols = days.map(d => {
-    const { cfg, segs, own, loose } = fill(d, items);
+    const f = fill(d, items), { cfg, segs, own, loose } = f, conf = conflicts(d, items, f), keys = new Set(conf.map(it => it.key));
     const gear = `<button class="icon-btn sm ${own ? 'on' : ''}" data-bkday="${d}" title="${esc(t(own ? 'bk.dayOwn' : 'bk.dayEdit'))}" aria-label="${esc(t('bk.dayEdit'))}">${icon('settings')}</button>`;
-    const head = narrow ? `<div class="bk-dh"><b>${own ? esc(t('bk.dayOwn')) : ''}</b>${gear}</div>`
-      : `<div class="bk-dh ${d === today ? 'today' : ''}"><button class="bk-d" data-goday="${d}"><span class="tg-dow">${esc(fmtDow(d))}</span><span class="tg-num">${+d.slice(8)}</span></button>${gear}</div>`;
-    return `<section class="bk-col" style="--n:${cfg.count}">${head}<div class="bk-segs">${segs.map(s => segHtml(d, s)).join('')}</div>${loose.length ? `<div class="bk-loose"><span>${t('bk.outside')}</span>${loose.map(chip).join('')}</div>` : ''}</section>`;
+    const warn = conf.length ? `<button class="icon-btn sm bk-warn" data-bkmerge="${d}" title="${esc(t('mg.count', { n: conf.length }))}" aria-label="${esc(t('mg.count', { n: conf.length }))}">${icon('alert')}</button>` : '';
+    const head = narrow ? `<div class="bk-dh"><b>${own ? esc(t('bk.dayOwn')) : ''}</b><span>${warn}${gear}</span></div>`
+      : `<div class="bk-dh ${d === today ? 'today' : ''}"><button class="bk-d" data-goday="${d}"><span class="tg-dow">${esc(fmtDow(d))}</span><span class="tg-num">${+d.slice(8)}</span></button><span>${warn}${gear}</span></div>`;
+    return `<section class="bk-col" style="--n:${cfg.count}">${head}<div class="bk-segs">${segs.map(s => segHtml(d, s, { conf: keys })).join('')}</div>${loose.length ? `<div class="bk-loose"><span>${t('bk.outside')}</span>${loose.map(it => chip(it)).join('')}</div>` : ''}</section>`;
   }).join('');
   return `${strip}<div class="bk" style="--cols:${days.length}">${cols}</div>`;
 }
 
 // Список блоків для екрана «План»
 export function dayList(d) {
-  const { segs, loose } = fill(d, itemsIn(d, d));
-  const main = segs.map(s => s.items.find(it => it.e.block)).filter(Boolean);
+  const items = itemsIn(d, d), f = fill(d, items), { segs, loose } = f;
+  const main = [...new Map(segs.map(s => s.main).filter(Boolean).map(it => [it.key, it])).values()];
+  const conf = conflicts(d, items, f), keys = new Set(conf.map(it => it.key));
+  const banner = conf.length ? `<div class="mg-banner">${icon('alert')}<span>${esc(t('mg.count', { n: conf.length }))}<small>${esc(conf.map(it => `${it.e.time} ${it.e.title || t('entry.untitled')}`).join(', '))}</small></span><button class="btn primary sm" data-bkmerge="${d}">${t('mg.solve')}</button></div>` : '';
   return {
-    html: segs.map(s => segHtml(d, s, { mood: true })).join('') + (loose.length ? `<div class="bk-loose"><span>${t('bk.outside')}</span>${loose.map(chip).join('')}</div>` : ''),
+    banner,
+    html: segs.map(s => segHtml(d, s, { mood: true, conf: keys })).join('') + (loose.length ? `<div class="bk-loose"><span>${t('bk.outside')}</span>${loose.map(it => chip(it)).join('')}</div>` : ''),
     done: main.filter(it => it.done).length, total: main.length,
   };
 }
@@ -168,7 +187,8 @@ export function onClick(e, ctx) {
   const rv = hit('[data-bkreview]');
   if (rv && rv.closest('.bk-seg').dataset.open) { ctx.open(rv.closest('.bk-seg').dataset.open, { focus: 'review' }); return stop(); }
   const ug = hit('[data-bkungap]');
-  if (ug) { const d = ug.dataset.date, c = planFor(d); saveDay(d, { ...c, groups: plan.patchGroup(c.groups, +ug.dataset.bkungap, { gap: 0 }) }); return stop(); }
+  if (ug) { const d = ug.dataset.date, c = planFor(d); saveDay(d, { ...c, groups: plan.dropGap(c.groups, +ug.dataset.bkungap) }); return stop(); }
+  const mg = hit('[data-bkmerge]'); if (mg) { mergeForm(mg.dataset.bkmerge); return stop(); }
   const sh = hit('[data-bkshift]'); if (sh) { shiftForm(sh.dataset.bkshift, null); return stop(); }
   const day = hit('[data-bkday]'); if (day) { planEditor(day.dataset.bkday, ctx); return stop(); }
   const go = hit('[data-bkgo]'); if (go) { ctx.go('#/cal/blocks/' + go.dataset.bkgo, { replace: true }); return stop(); }
@@ -179,8 +199,11 @@ export function onClick(e, ctx) {
 
 function segMenu(btn, date, k, ctx) {
   const g = planFor(date).groups;
+  const evs = fill(date, itemsIn(date, date)).segs[k];
+  const hasEv = date >= todayYmd() && [...evs.items, evs.main].some(it => it && isEvent(it));
   menu(btn, [
     { header: t('bk.onlyDay', { d: dayLabel(date, 'short') }) },
+    hasEv && { label: t('mg.menu'), icon: 'alert', act: () => mergeForm(date, true) },
     { label: t('sh.title'), icon: 'clock', act: () => shiftForm(date, k) },
     k + 1 < g.length && { label: t('bk.mergeNext'), icon: 'down', act: () => act(date, k, 'next') },
     k > 0 && { label: t('bk.mergePrev'), icon: 'up', act: () => act(date, k, 'prev') },
@@ -190,6 +213,94 @@ function segMenu(btn, date, k, ctx) {
     { label: t('bk.dayEdit'), icon: 'calendar', act: () => planEditor(date, ctx) },
     { label: t('bk.template'), icon: 'settings', act: () => planEditor(null, ctx) },
   ], { align: 'right' });
+}
+
+// Зберегти зсунутий день. Поділений запис продовжується після справи: друга частина отримує ту саму назву
+async function saveShift(date, r) {
+  const cfg = planFor(date);
+  const whole = r.cut == null ? null : blockEntries().find(x => !x.repeat && x.date === date && (s => s && s[0] < r.cut && s[1] > r.cut)(plan.blockSpan(x, cfg)));
+  await saveDay(date, r.cfg);
+  if (!whole) return;
+  const s = plan.segments(r.cfg).find(x => x.i === r.cut);
+  await store.createEntry({ title: whole.title || '', subject: whole.subject, color: whole.color, date, time: minToTime(s.start), end: plan.endTime(s.end), block: true }, whole.space);
+}
+
+// ---------- розумний мердж: події календаря проти блоків ----------
+// Накладка без рішення: подія з часом перетинає відрізок, а користувач ще не вибрав, що з нею робити
+function conflicts(date, items, f) {
+  if (date < todayYmd()) return [];
+  return itemsOn(date, items).filter(it => {
+    if (!isEvent(it)) return false;
+    const [a, b] = evSpan(it);
+    if (date === todayYmd() && b <= nowMin()) return false;
+    const hit = f.segs.filter(s => s.start < b && s.end > a); if (!hit.length) return false;
+    const c = chosen(date, it);
+    return !(c === 'keep' || (c === 'fill' && f.segs.some(s => s.main && s.main.key === it.key)));
+  });
+}
+
+const WAYS = ['shift', 'trim', 'fill', 'keep'];
+// all — показати й ті події, щодо яких рішення вже є, щоб його можна було змінити
+function mergeForm(date, all) {
+  const items = itemsIn(date, date), f = fill(date, items), start = f.cfg;
+  const open = new Set(conflicts(date, items, f).map(it => it.key));
+  const evs = itemsOn(date, items).filter(it => isEvent(it) && !(date === todayYmd() && evSpan(it)[1] <= nowMin())).sort((a, b) => evSpan(a)[0] - evSpan(b)[0]);
+  const picks = new Map(evs.filter(it => chosen(date, it)).map(it => [it.key, chosen(date, it)]));
+  const decided = new Set(picks.keys());
+  const busy0 = new Set(f.segs.filter(s => s.main && s.main.e.block).flatMap(s => Array.from({ length: s.n }, (_, j) => s.i + j)));
+  const body = h('<form class="form bk-form"></form>');
+  const m = modal(t('mg.title') + ' · ' + dayLabel(date, 'short'), body, { wide: true });
+  let steps = [], end = start;
+
+  // Події по черзі: кожне рішення рахується вже для дня, зміненого попередніми
+  function run() {
+    let cfg = start; const busy = new Set(busy0);
+    steps = [];
+    for (const it of evs) {
+      const [a, b] = evSpan(it), r = plan.solve(cfg, a, b, busy);
+      if (!r) { steps.push({ it, way: null }); continue; }
+      const way = r.opts[picks.get(it.key)] ? picks.get(it.key) : r.best, o = r.opts[way];
+      steps.push({ it, way, r, o, blocks: o.blocks });
+      if (o.blocks) o.blocks.forEach(i => busy.add(i));
+      cfg = o.cfg;
+    }
+    end = cfg;
+  }
+  const hint = (w, s) => {
+    if (w !== 'shift' && w !== 'trim') return t('mg.' + w + 'Hint');
+    const x = plan.metrics(s.r.opts[w].cfg);
+    if (w === 'trim') return t('mg.trimHint');
+    return x.spare < 0 ? t('mg.shiftLate', { d: fmtDur(-x.spare) }) : t('mg.shiftHint', { e: minToTime(x.end) });
+  };
+  function draw(focus) {
+    run();
+    const shown = steps.filter(s => open.has(s.it.key) || (s.r ? all || !decided.has(s.it.key) : all && decided.has(s.it.key)));
+    const y = body.parentElement.scrollTop;
+    const segs = plan.segments(end), was = plan.segments(start);
+    const rows = [
+      ...segs.map(s => { const ev = steps.find(x => x.blocks && x.blocks.includes(s.i)); return { at: s.start, html: `<li class="${ev || !was.some(o => o.start === s.start && o.end === s.end) ? 'moved' : ''}"><b>${segTime(s)}</b><span>${esc(ev ? ev.it.e.title || t('entry.untitled') : nameAt(date, start, s))}</span></li>` }; }),
+      ...steps.filter(x => !x.blocks).map(x => ({ at: evSpan(x.it)[0], html: `<li class="event" style="--c:${colorOf(x.it.e)}"><b>${esc(evTime(x.it))}</b><span>${esc(x.it.e.title || t('entry.untitled'))}</span></li>` })),
+    ].sort((a, b) => a.at - b.at);
+    body.innerHTML = `<div class="mg-evs">${shown.map(s => `<fieldset class="mg-ev" style="--c:${colorOf(s.it.e)}"><legend><b>${esc(evTime(s.it))}</b> ${esc(s.it.e.title || t('entry.untitled'))}</legend>
+        ${s.r ? WAYS.filter(w => s.r.opts[w]).map(w => `<label class="mg-way ${w === s.way ? 'on' : ''}"><input type="radio" name="w-${esc(s.it.key)}" data-ev="${esc(s.it.key)}" value="${w}" ${w === s.way ? 'checked' : ''}><span><b>${t('mg.' + w)}${w === s.r.best ? `<i>${t('mg.best')}</i>` : ''}</b><small>${esc(hint(w, s))}</small></span></label>`).join('') : `<p class="help">${t('mg.none')}</p>`}</fieldset>`).join('')}</div>
+      <div><p class="help">${t('sh.then')}</p><ul class="sh-list">${rows.map(r => r.html).join('')}</ul></div>
+      <p class="help">${t('mg.note')}</p>
+      <div class="row-end"><button type="button" class="btn" data-cancel>${t('misc.cancel')}</button><button class="btn primary">${t('mg.apply')}</button></div>`;
+    body.parentElement.scrollTop = y;
+    if (focus) { const x = [...body.querySelectorAll('[data-ev]')].find(r => r.dataset.ev === focus && r.checked); x && x.focus({ preventScroll: true }); }
+  }
+  draw();
+  body.addEventListener('change', e => { const r = e.target.closest('[data-ev]'); if (r) { picks.set(r.dataset.ev, r.value); draw(r.dataset.ev); } });
+  body.addEventListener('click', e => { if (e.target.closest('[data-cancel]')) m.close(); });
+  body.onsubmit = async e => {
+    e.preventDefault(); const list = steps; m.close();
+    for (const s of list) {
+      if (s.way === 'shift') await saveShift(date, s.o);
+      if (s.way === 'trim') await saveDay(date, s.o.cfg);
+      await store.saveChoice(date, s.it.e.id, s.way === 'fill' || s.way === 'keep' ? { as: s.way, t: evTime(s.it) } : null);
+    }
+    toast(t('mg.done'));
+  };
 }
 
 // ---------- справа посеред дня: вставити й зсунути решту ----------
@@ -231,13 +342,7 @@ function shiftForm(date, k) {
     e.preventDefault(); if ($('.btn.primary', body).disabled) return;
     const what = f('what').value.trim(), a = from, b = from + dur, r = res;
     m.close();
-    // Поділений запис продовжується після справи: друга частина отримує ту саму назву
-    const whole = r.cut == null ? null : blockEntries().find(x => !x.repeat && x.date === date && (s => s && s[0] < r.cut && s[1] > r.cut)(plan.blockSpan(x, cfg)));
-    if (r.cfg.groups !== cfg.groups) await saveDay(date, r.cfg);
-    if (whole) {
-      const s = plan.segments(r.cfg).find(x => x.i === r.cut);
-      await store.createEntry({ title: whole.title || '', subject: whole.subject, color: whole.color, date, time: minToTime(s.start), end: plan.endTime(s.end), block: true }, whole.space);
-    }
+    if (r.cfg.groups !== cfg.groups) await saveShift(date, r);
     if (what) await store.createEntry({ title: what, date, time: minToTime(a), end: plan.endTime(b) });
   };
 }
@@ -249,12 +354,15 @@ function nameAt(date, cfg, s) {
 
 // ---------- смужка блоку в панелі запису ----------
 const segOf = (e, date) => {
+  if (!e.block) return fill(date, itemsIn(date, date)).segs.find(s => s.main && s.main.e.id === e.id && s.main.e.space === e.space) || null;
   const cfg = e.repeat ? templateFor(date) : planFor(date);
   const span = plan.blockSpan(e, cfg);
   return span ? plan.segments(planFor(date)).find(s => span[0] >= s.i && span[0] < s.i + s.n) || null : null;
 };
+// Запис блоку або подія, вибрана заняттям блоку
+const inBlock = (e, date) => !!(date && (e.block || (e.time && store.choice(date, e.id) && store.choice(date, e.id).as === 'fill')));
 export function panelBar(e, date, key) {
-  const s = e.block && date && segOf(e, date); if (!s) return '';
+  const s = inBlock(e, date) && segOf(e, date); if (!s) return '';
   const last = s.k === planFor(date).groups.length - 1;
   const done = e.repeat ? (e.doneDates || []).includes(date) : !!e.done;
   const b = (k, l) => `<button class="btn sm" data-bkact="${k}">${t(l)}</button>`;
@@ -263,7 +371,7 @@ export function panelBar(e, date, key) {
 }
 export const panelAct = (e, date, what) => { const s = segOf(e, date); return s && act(date, s.k, what); };
 // Рецензія з'являється, щойно блок почався
-export const canReview = (e, date) => !!(e.block && date && e.time && (date < todayYmd() || (date === todayYmd() && timeToMin(e.time) <= nowMin())));
+export const canReview = (e, date) => !!(inBlock(e, date) && e.time && (date < todayYmd() || (date === todayYmd() && timeToMin(e.time) <= nowMin())));
 // Назва відрізка з шаблону: підказка в порожній назві, і вона ж стає назвою, якщо лишити поле порожнім, але додати нотатки
 export const defaultTitle = (e, date) => { const s = e.block && date && segOf(e, date); return s ? segName(s) : ''; };
 
@@ -301,6 +409,7 @@ export function planEditor(date, ctx) {
           <span class="bk-rt"><b>${segTime(s)}</b><small>${esc(loadText(s))}</small></span>
           <input data-name="${k}" value="${esc(s.name)}" placeholder="${esc(s.rest ? t('bk.rest') : t('bk.namePh'))}" aria-label="${esc(t('bk.namePh'))}">
           <button type="button" class="chip ${s.rest ? 'on' : ''}" data-rest="${k}" aria-pressed="${s.rest}">${icon('moon')}${t('bk.rest')}</button>
+          ${s.cut ? `<button type="button" class="chip" data-uncut="${k}" title="${t('mg.uncut')}">−${fmtDur(s.cut)}${icon('x')}</button>` : ''}
           ${s.n > 1 ? `<button type="button" class="chip" data-split="${k}">${t('bk.split')}</button>` : ''}
         </div>`).join('')}</div>
       ${segs.some(s => s.gap) ? `<div class="set-row"><span>${t('sh.end')}</span><div class="seg"><button type="button" class="${cfg.late ? '' : 'on'}" data-late="">${t('sh.cut')}</button><button type="button" class="${cfg.late ? 'on' : ''}" data-late="1">${t('sh.keep')}</button></div></div>` : ''}
@@ -324,9 +433,10 @@ export function planEditor(date, ctx) {
   body.addEventListener('click', async e => {
     const at = k => { const b = e.target.closest(`[data-${k}]`); return b ? b.dataset[k] : null; };
     const j = at('join'), s = at('split'), r = at('rest'), f = at('from'), l = at('late');
+    if (at('uncut') != null) { cfg = { ...cfg, groups: plan.patchGroup(cfg.groups, +at('uncut'), { cut: 0 }) }; draw(); return; }
     if (l != null) { cfg = { ...cfg, late: !!l }; draw(); return; }
     if (j != null) { cfg = { ...cfg, groups: plan.mergeAt(cfg.groups, +j) }; draw(); }
-    else if (s != null) { cfg = { ...cfg, groups: plan.splitAt(cfg.groups, +s) }; draw(); }
+    else if (s != null) { cfg = { ...cfg, groups: plan.splitAt(cfg.groups, +s, plan.metrics(cfg).len) }; draw(); }
     else if (r != null) { cfg = { ...cfg, groups: plan.patchGroup(cfg.groups, +r, { rest: !cfg.groups[+r].rest }) }; draw(); }
     else if (f != null) { from = f; draw(); }
     else if (at('default') != null) { cfg = plan.normalize(null); draw(); }

@@ -52,7 +52,7 @@ ok('лікар 9:45–11:00: далі все зсувається, вільна 
   assert.equal(times(P.insertBusy({ ...D, late: true }, 585, 660).cfg).at(-1), '1185-1395');
 });
 ok('справа посеред великого блоку ділить його', () => assert.deepEqual(ins(D, 1005, 1065), [['480-585', '585-795', '795-900', '900-1005', '1065-1170', '1170-1380'], 7 - 2]));
-ok('понад половину блоку минуло: блок лишається', () => assert.deepEqual(ins(D, 860, 930)[0], ['480-585', '585-795', '795-900', '930-1140', '1140-1350']));
+ok('понад половину блоку минуло: блок лишається', () => assert.deepEqual(ins(D, 860, 930)[0], ['480-585', '585-795', '795-860', '930-1140', '1140-1350']));
 ok('менше половини: блок переноситься', () => assert.deepEqual(ins(D, 810, 870)[0].slice(1, 4), ['585-795', '870-975', '975-1185']));
 ok('справа після блоків нічого не зсуває', () => { assert.equal(P.insertBusy(D, 1330, 1370).cfg, D); });
 ok('два зсуви за день додаються, відпочинок не менший за 15 хв', () => {
@@ -66,4 +66,22 @@ ok('записи йдуть за зсувом і повертаються', () =
   assert.deepEqual(P.retime([at('19:45', '23:00')], to, D).map(x => [x.time, x.end]), [['18:30', '22:00']]);
 });
 ok('поєднання через проміжок не рухає решту дня', () => { const c = P.insertBusy(D, 795, 855).cfg; assert.deepEqual(times({ ...c, groups: P.mergeAt(c.groups, 1) }).slice(-2), times(c).slice(-2)); });
+const S = (a, b, busy = []) => { const r = P.solve(D, a, b, new Set(busy)); return r && [r.best, Object.keys(r.opts).sort().join()]; };
+ok('скоротити: день не рухається', () => {
+  assert.deepEqual(times(P.trimAround(D, 765, 795)), ['480-585', '585-765', '795-900', '900-1110', '1110-1320']);
+  assert.deepEqual(times(P.trimAround(D, 560, 620)), ['480-560', '620-795', '795-900', '900-1110', '1110-1320']);
+  assert.deepEqual(times(P.trimAround(D, 1290, 1330)).at(-1), '1110-1290');
+  assert.equal(P.trimAround(D, 480, 580), null); assert.equal(P.trimAround(D, 1330, 1380), null);
+  const c = P.trimAround(D, 765, 795); assert.deepEqual(times({ ...c, groups: P.dropGap(c.groups, 2) }), times(D));
+  assert.deepEqual(times({ ...c, groups: P.splitAt(c.groups, 1, 105) }), ['480-585', '585-690', '690-765', '795-900', '900-1110', '1110-1320']);
+  assert.deepEqual(P.retime([at('09:45', '13:15')], D, c).map(x => [x.time, x.end]), [['09:45', '12:45']]);
+});
+ok('поради', () => {
+  assert.equal(S(1330, 1380), null);                                            // поза блоками
+  assert.deepEqual(S(600, 780), ['fill', 'fill,keep,shift,trim']);              // лекція у вільному великому блоці
+  assert.equal(S(600, 640)[0], 'trim');                                         // коротка подія у вільному блоці
+  assert.deepEqual(S(600, 690, [1, 2]), ['shift', 'keep,shift,trim']);          // блок зайнятий: зсув
+  assert.equal(S(780, 805, [1, 2])[0], 'trim');                                 // зачепила край зайнятого
+  assert.equal(P.solve({ ...D, late: true }, 600, 720, new Set([1])).best, 'trim'); // зсув вийшов би за сон
+});
 console.log('plan ok:', n);

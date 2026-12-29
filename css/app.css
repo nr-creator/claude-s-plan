@@ -929,6 +929,26 @@ body.kb-open .pn-wrap { padding-bottom: 200px; }
   .bk-list .bk-rate { grid-column: 1 / -1; }
   .review-f { grid-template-columns: 1fr; }
 }
+/* Події проти блоків. Префікс mg- тут лише з цими назвами: .mg і .mg-d належать місяцю */
+.mg-banner { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 9px 10px 9px 12px; border-radius: var(--r); background: color-mix(in oklab, var(--warn) 13%, var(--surface)); font-size: .875rem; font-weight: 550; }
+.mg-banner > .ic, .bk-warn, .chip-ev.ev-conf .ic { color: var(--warn); }
+.mg-banner > span { flex: 1; min-width: 0; }
+.mg-banner small { display: block; font-weight: 450; color: var(--ink-2); font-size: .8125rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip-ev.ev-conf { box-shadow: inset 0 0 0 1px var(--warn); }
+.chip-ev.ev-conf .ic { width: 12px; height: 12px; }
+.bk-dh > span { display: flex; }
+.mg-evs { display: flex; flex-direction: column; gap: 12px; }
+.mg-ev { border: 1px solid var(--line); border-left: 3px solid var(--c); border-radius: var(--r-sm); margin: 0; padding: 4px 8px 8px; min-width: 0; }
+.mg-ev legend { padding: 0 6px; font-size: .9375rem; font-weight: 600; }
+.mg-ev legend b { font-variant-numeric: tabular-nums; color: var(--muted); font-weight: 550; }
+.bk-form .mg-way { flex-direction: row; align-items: flex-start; gap: 10px; padding: 7px 8px; border-radius: var(--r-sm); cursor: pointer; }
+.mg-way:hover { background: var(--hover); }
+.mg-way.on { background: var(--accent-soft); }
+.mg-way input { accent-color: var(--accent); width: 17px; height: 17px; margin: 1px 0 0; flex: none; }
+.mg-way b { font-size: .875rem; font-weight: 600; color: var(--ink); }
+.mg-way i { font-style: normal; font-weight: 550; font-size: .75rem; color: var(--accent-text); margin-left: 8px; }
+.mg-way small { display: block; font-size: .8125rem; font-weight: 450; color: var(--muted); }
+.sh-list .event { color: var(--ink); box-shadow: inset 3px 0 0 var(--c); }
 /* Зсув дня */
 .bk-gap { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 3px 4px 3px 9px; flex: none; font-size: .75rem; min-width: 0; }
 .bk-gap > div { flex: 1 1 100%; order: 3; min-width: 0; display: flex; flex-direction: column; gap: 2px; }

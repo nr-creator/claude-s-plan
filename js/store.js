@@ -227,6 +227,13 @@ export async function saveReview(date, id, patch, opts) {
   if (id) { const r = canon({ ...review(date, id), ...patch }); fields = { ['r_' + id]: Object.keys(r).length ? r : null }; }
   await writeRec(sp, 'day', stamp(sp, { ...(old || {}), ...fields, id: date }, !old), opts);
 }
+// Рішення щодо події, яка наклалася на блок цього дня: { as: 'fill' | 'keep', t: 'час події' }. Саму подію не змінюємо
+export const choice = (date, id) => (dayRec(date) || {})['c_' + id] || null;
+export async function saveChoice(date, id, val) {
+  if (!val && !choice(date, id)) return;
+  const sp = personalSpace().id, old = dayRec(date);
+  await writeRec(sp, 'day', stamp(sp, { ...(old || {}), ['c_' + id]: val, id: date }, !old));
+}
 export const restoreDay = async (date, data) => { const sp = personalSpace().id; await writeRec(sp, 'day', stamp(sp, { ...(dayRec(date) || {}), ...data, id: date }, false)); };
 
 // ---- Порожні записи ----

@@ -17,7 +17,7 @@ export function render(el, st, ctx) {
   // Поле з курсором під час вставки в нове місце втрачає фокус, тому запам'ятовуємо його
   const act = day && day.el.contains(document.activeElement) && document.activeElement.matches('textarea') ? document.activeElement : null;
   const sel = act && [act.selectionStart, act.selectionEnd];
-  const { html, done, total } = dayList(d);
+  const { html, banner, done, total } = dayList(d);
   el.innerHTML = `<div class="plan">
     <div class="cal-bar">
       <div class="seg-nav"><button class="icon-btn" data-plgo="${addDays(d, -7)}" aria-label="${t('cal.prev')}">${icon('left')}</button><button class="icon-btn" data-plgo="${addDays(d, 7)}" aria-label="${t('cal.next')}">${icon('right')}</button></div>
@@ -30,6 +30,7 @@ export function render(el, st, ctx) {
     </div>
     <div class="bk-strip">${Array.from({ length: 7 }, (_, i) => addDays(s, i)).map(x => `<button class="${x === d ? 'on' : ''} ${x === today ? 'today' : ''}" data-plgo="${x}"><span>${fmtDow(x)}</span><b>${+x.slice(8)}</b></button>`).join('')}</div>
     ${total ? `<div class="pl-prog"><span>${t('pl.done', { d: done, n: total })}</span><i><b style="width:${Math.round(done / total * 100)}%"></b></i></div>` : ''}
+    ${banner}
     <div class="bk-list">${html}</div>
     <div class="pl-day"></div>
   </div>`;
