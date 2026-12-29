@@ -21,7 +21,7 @@ export function render(el, st, ctx) {
   el.innerHTML = `<div class="plan">
     <div class="cal-bar">
       <div class="seg-nav"><button class="icon-btn" data-plgo="${addDays(d, -7)}" aria-label="${t('cal.prev')}">${icon('left')}</button><button class="icon-btn" data-plgo="${addDays(d, 7)}" aria-label="${t('cal.next')}">${icon('right')}</button></div>
-      ${d === today ? '' : `<button class="btn" data-plgo="${today}">${t('cal.today')}</button>`}
+      ${d === today ? '' : `<button class="btn pl-now" data-plgo="${today}" title="${t('cal.today')}" aria-label="${t('cal.today')}">${icon('today')}<span>${t('cal.today')}</span></button>`}
       <span class="grow"></span>
       <a class="btn" href="#/cal/blocks/${d}" title="${t('view.week')}" aria-label="${t('view.week')}">${icon('calendar')}<span>${t('view.week')}</span></a>
       <button class="btn pl-shift" data-bkshift="${d}">${icon('plus')}<span>${t('sh.title')}</span></button>

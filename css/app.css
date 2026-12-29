@@ -960,7 +960,11 @@ body.kb-open .pn-wrap { padding-bottom: 200px; }
 .bk-join:hover { background: var(--accent-soft); color: var(--accent-text); }
 @media (max-width: 760px) {
   .bk { grid-template-columns: 1fr; }
-  .bk-tpl span, .plan a.btn span { display: none; }
+  .bk-tpl span, .plan a.btn span, .pl-now span { display: none; }
+  /* Шаблон на телефоні відкривається з меню «…» на блоці, з календаря й налаштувань */
+  .plan .cal-bar [data-bktpl] { display: none; }
+  .plan .cal-bar { gap: 5px; }
+  .plan .cal-bar .btn { padding: 0 9px; }
   .bk-dh { position: static; border-bottom: 0; padding: 4px 8px 0 12px; font-size: .8125rem; color: var(--muted); }
   .bk-list .bk-seg { grid-template-columns: 92px minmax(0, 1fr); }
   .bk-list .bk-gap .bk-time { width: 92px; }

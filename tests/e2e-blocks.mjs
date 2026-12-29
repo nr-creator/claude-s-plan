@@ -137,6 +137,9 @@ await m.clock.setFixedTime(new Date('2026-12-30T20:00:00+01:00'));
 await m.goto(URL + '#/plan/2026-12-30'); await m.reload(); await m.waitForSelector('.pl-day .review'); await W(m);
 eq((await rv(m, work)).liked, 'Тиша', 'review reached the phone');
 await m.screenshot({ path: 'tests/plan-mobile.png' });
+await m.tap('[data-plgo="2026-12-31"]'); await W(m);
+ok(await m.$eval('.plan .cal-bar', x => x.offsetHeight) < 60, 'plan buttons fit one row on the phone');
+await m.tap('.pl-now'); await W(m);
 // Різні блоки оцінено на різних пристроях: обидві оцінки лишаються
 await m.tap(seg('2026-12-30', 1) + ' [data-mood="2"]');
 await p.evaluate(id => window.__plan.store.saveReview('2026-12-30', id, { liked: 'Чай' }), restId);
