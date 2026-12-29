@@ -9,6 +9,7 @@ import { tagsOf, allTags, folderPrompt } from './notes.js';
 import { isoDow, todayYmd, addDays, debounce, timeToMin, minToTime, norm } from '../util.js';
 import { esc, icon, h, $, $$, popover, menu, pickDate, toast, confirmBox, cvar, COLORS, spaceLabel, shortDate, dayLabel, isNarrow, locale, spaceIcon } from '../ui.js';
 import { compressImage } from '../image.js';
+import { panelBar, panelAct, defaultTitle } from './blocks.js';
 import { colorOf } from '../cal.js';
 
 export function openPanel(host, key, ctx) {
@@ -48,7 +49,8 @@ export function openPanel(host, key, ctx) {
               <div class="occ-m">${esc(dayLabel(occ))}${e.time ? ' · ' + esc(e.time + (e.end ? '–' + e.end : '')) : ''}${e.location ? ' · ' + esc(e.location) : ''}</div>
               <div class="seg sm"><button class="${tab === 'note' ? 'on' : ''}" data-tab="note">${icon('notes')}${t('entry.classNote')}</button><button class="${tab === 'entry' ? 'on' : ''}" data-tab="entry">${icon('repeat')}${t('entry.series')}</button></div>
             </div>` : ''}
-          ${tab === 'entry' ? `<textarea class="pn-title" rows="1" placeholder="${t('entry.untitled')}" spellcheck="true">${esc(e.title || '')}</textarea>
+          ${tab === 'entry' ? `<textarea class="pn-title" rows="1" placeholder="${esc(defaultTitle(e, occ || e.date) || t('entry.untitled'))}" spellcheck="true">${esc(e.title || '')}</textarea>
+          <div class="bk-slot">${panelBar(e, occ || e.date)}</div>
           <div class="props">${propsHtml(e, s, sp)}</div>` : ''}
           <div class="pn-editor"></div>
           <footer class="pn-foot"></footer>
@@ -298,6 +300,7 @@ export function openPanel(host, key, ctx) {
   el.addEventListener('click', ev => {
     const a = ev.target.closest('[data-pn]');
     if (a) { const k = a.dataset.pn; if (k === 'close') ctx.close(); if (k === 'full') { ctx.toggleFull(); draw(); } if (k === 'more') moreMenu(a); return; }
+    const ba = ev.target.closest('[data-bkact]'); if (ba) { panelAct(store.entry(spaceId, id), occ || e.date, ba.dataset.bkact); return; }
     const p = ev.target.closest('[data-prop]'); if (p) { prop(p.dataset.prop, p); return; }
     const tb = ev.target.closest('[data-tab]'); if (tb && isOcc) { editor && editor.flush(); tab = tb.dataset.tab; draw(); return; }
     const hd = ev.target.closest('[data-hd]'); if (hd && editor) { editor.scrollTo(hd.dataset.hd); return; }
@@ -318,6 +321,7 @@ export function openPanel(host, key, ctx) {
       if (isOcc) note = findClassNote(e, occ) || note;
       const props = $('.props', el);
       if (props) props.innerHTML = propsHtml(e, store.subjectById(e.subject), store.space(e.space));
+      const slot = $('.bk-slot', el); if (slot) slot.innerHTML = panelBar(e, occ || e.date);
       const title = $('.pn-title', el);
       if (title && document.activeElement !== title && title.value !== (e.title || '')) title.value = e.title || '';
       const cur = target();
@@ -331,6 +335,7 @@ export function openPanel(host, key, ctx) {
       // Порожній запис (без назви, тексту, дати) не залишаємо, хоч би як він з'явився
       const fresh = store.entry(spaceId, id);
       if (store.isBlank(fresh)) store.purgeEntry(spaceId, id);
+      else if (fresh && fresh.block && !(fresh.title || '').trim() && !fresh.deletedAt) { const d = defaultTitle(fresh, fresh.date); if (d) store.updateEntry(spaceId, id, { title: d }); }
     },
     focusTitle() { const ti = $('.pn-title', el); ti && ti.focus(); },
   };

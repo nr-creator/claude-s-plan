@@ -3,9 +3,10 @@ import * as store from '../store.js';
 import * as sync from '../sync.js';
 import { t, relTime, getLang } from '../i18n.js';
 import { esc, icon, h, $, $$, modal, confirmBox, toast, cvar, spaceLabel, COLORS, spaceIcon, spaceColor, popover, SPACE_ICONS } from '../ui.js';
+import { planEditor } from './blocks.js';
 import { GhError } from '../github.js';
 
-export const VERSION = '1.3.0';
+export const VERSION = '1.4.0';
 
 export function render(el, st, ctx) {
   const S = store.settings;
@@ -16,7 +17,7 @@ export function render(el, st, ctx) {
     <section class="card"><h3>${t('set.look')}</h3>
       <div class="set-row"><span>${t('set.lang')}</span>${seg('lang', [['uk', 'Українська'], ['en', 'English']])}</div>
       <label class="set-row chk"><span>${t('set.notify')}</span><span class="switch"><input type="checkbox" data-set-chk="notify" ${S.notify ? 'checked' : ''}><i></i></span></label>
-      <div class="set-list"><button class="set-link" data-go="#/appearance">${icon('sun')}<span>${t('set.lookLink')}</span>${icon('right')}</button></div>
+      <div class="set-list"><button class="set-link" data-go="#/appearance">${icon('sun')}<span>${t('set.lookLink')}</span>${icon('right')}</button><button class="set-link" data-go="template">${icon('grid')}<span>${t('bk.template')}</span>${icon('right')}</button></div>
     </section>
     ${qaSection(S, seg)}
     <section class="card"><h3>${t('set.spaces')}</h3>
@@ -52,6 +53,7 @@ export function render(el, st, ctx) {
     const g = e.target.closest('[data-go]'); if (g) {
       const v = g.dataset.go;
       if (v.startsWith('#')) ctx.go(v);
+      else if (v === 'template') planEditor(null, ctx);
       else if (v === 'transfer') ctx.transfer();
       else if (v === 'import') ctx.importIcs();
       else if (v === 'export') ctx.exportIcs();

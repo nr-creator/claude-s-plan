@@ -7,7 +7,7 @@ import { parse, serialize, canon } from './format.js';
 import { merge3 } from './merge.js';
 import { gitBlobSha, utf8, fromUtf8, b64ToBytes, bytesToB64, deepEqual, uid, nowISO } from './util.js';
 
-const KINDS = [['entries/', 'entry', /^entries\/([\w-]+)\.md$/], ['subjects/', 'subject', /^subjects\/([\w-]+)\.md$/], ['folders/', 'folder', /^folders\/([\w-]+)\.md$/], ['assets/', 'asset', /^assets\/([\w-]+)\.(\w+)$/]];
+const KINDS = [['entries/', 'entry', /^entries\/([\w-]+)\.md$/], ['subjects/', 'subject', /^subjects\/([\w-]+)\.md$/], ['folders/', 'folder', /^folders\/([\w-]+)\.md$/], ['plans/', 'plan', /^plans\/([\w-]+)\.md$/], ['assets/', 'asset', /^assets\/([\w-]+)\.(\w+)$/]];
 const kindOf = path => { for (const [, k, re] of KINDS) { const m = re.exec(path); if (m) return { kind: k, id: m[1], ext: m[2] }; } return null; };
 const MIME = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml' };
 
@@ -94,7 +94,8 @@ async function getHead(sp) {
 
 async function pull(sp, head) {
   const meta = (await store.getMeta('head:' + sp.id)) || {};
-  if (meta.sha === head.sha) return;
+  // k: скільки видів файлів знала версія застосунку, що читала цей коміт. Нова версія перечитує дерево ще раз
+  if (meta.sha === head.sha && meta.k === KINDS.length) return;
   const tree = await api.tree(sp.remote, head.tree);
   const remote = new Map();
   for (const it of tree.tree) if (it.type === 'blob' && kindOf(it.path)) remote.set(it.path, it.sha);
@@ -141,7 +142,7 @@ async function pull(sp, head) {
   }
   if (puts.length) await store.putRecs(puts, false);
   if (dels.length) await store.removeRecs(dels, false);
-  await store.setMeta('head:' + sp.id, { sha: head.sha, tree: head.tree });
+  await store.setMeta('head:' + sp.id, { sha: head.sha, tree: head.tree, k: KINDS.length });
   if (puts.length || dels.length) store.touch();
 }
 
@@ -172,7 +173,7 @@ async function push(sp, head) {
     try { await api.updateRef(r, commit.sha); }
     catch (e) { if (e instanceof GhError && (e.status === 422 || e.status === 409)) return false; throw e; } // хтось встиг раніше: забрати і повторити
     base = { sha: commit.sha, tree: tree.sha };
-    await store.setMeta('head:' + sp.id, base);
+    await store.setMeta('head:' + sp.id, { ...base, k: KINDS.length });
     await finish(snaps);
   }
   return true;

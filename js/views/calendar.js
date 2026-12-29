@@ -3,14 +3,15 @@ import * as store from '../store.js';
 import { t, fmtDate, monthName, fmtDow } from '../i18n.js';
 import { todayYmd, addDays, addMonths, startOfWeek, startOfMonth, timeToMin, minToTime, nowMin, diffDays, isoDow } from '../util.js';
 import { itemsIn, itemsOn, layoutDay, rowHtml, colorOf, spaceMark } from '../cal.js';
+import { blocksHtml, onClick as blocksClick } from './blocks.js';
 import { esc, icon, isNarrow, fmtRange, dayLabel, $, $$ } from '../ui.js';
 
 let HH = 52; // висота години в пікселях (з налаштувань вигляду)
 
 function range(view, cursor) {
   const ws = store.settings.weekStart;
-  if (view === 'day') return [cursor, cursor];
-  if (view === 'week') {
+  if (view === 'day' || (view === 'blocks' && isNarrow())) return [cursor, cursor];
+  if (view === 'week' || view === 'blocks') {
     if (isNarrow()) return [cursor, addDays(cursor, 2)];
     const s = startOfWeek(cursor, ws); return [s, addDays(s, 6)];
   }
@@ -20,13 +21,14 @@ function range(view, cursor) {
 export function title(view, cursor) {
   const [a, b] = range(view, cursor);
   if (view === 'month') return monthName(cursor);
-  if (view === 'day') return dayLabel(cursor);
+  if (a === b) return dayLabel(cursor);
   if (a.slice(0, 7) === b.slice(0, 7)) return `${+a.slice(8)}–${+b.slice(8)} ${fmtDate(b, { month: 'long' })}`;
   return `${fmtDate(a, { day: 'numeric', month: 'short' })} – ${fmtDate(b, { day: 'numeric', month: 'short' })}`;
 }
 
 export function step(view, cursor, dir) {
-  if (view === 'day') return addDays(cursor, dir);
+  if (view === 'day' || (view === 'blocks' && isNarrow())) return addDays(cursor, dir);
+  if (view === 'blocks') return addDays(cursor, dir * 7);
   if (view === 'week') return addDays(cursor, dir * (isNarrow() ? 3 : 7));
   return addMonths(startOfMonth(cursor), dir);
 }
@@ -35,13 +37,22 @@ export function render(el, st, ctx) {
   HH = store.settings.look.hourHeight || 52;
   const view = st.calView, cursor = st.cursor;
   const [from, to] = range(view, cursor);
-  const items = itemsIn(from, to);
+  const items = view === 'blocks' ? [] : itemsIn(from, to);
   const bar = `<div class="cal-bar">
     <button class="btn" data-cal="today">${t('cal.today')}</button>
     <div class="seg-nav"><button class="icon-btn" data-cal="prev" aria-label="${t('cal.prev')}" title="←">${icon('left')}</button><button class="icon-btn" data-cal="next" aria-label="${t('cal.next')}" title="→">${icon('right')}</button></div>
     <h2 class="cal-title">${esc(title(view, cursor))}</h2>
-    <div class="seg" role="tablist">${['day', 'week', 'month'].map(v => `<button role="tab" class="${v === view ? 'on' : ''}" data-view="${v}" title="${v[0].toUpperCase()}">${t('view.' + v)}</button>`).join('')}</div>
+    ${view === 'blocks' ? `<button class="btn bk-tpl" data-bktpl title="${t('bk.template')}" aria-label="${t('bk.template')}">${icon('settings')}<span>${t('bk.template')}</span></button>` : ''}
+    <div class="seg" role="tablist">${['day', 'week', 'month', 'blocks'].map(v => `<button role="tab" class="${v === view ? 'on' : ''}" data-view="${v}" title="${v[0].toUpperCase()}">${t('view.' + v)}</button>`).join('')}</div>
   </div>`;
+  if (view === 'blocks') {
+    // Перемальовуємо і при кожній зміні даних, тож прокрутку зберігаємо
+    const old = $('.bk', el), pos = old ? [old.scrollLeft, old.scrollTop] : [0, 0];
+    el.innerHTML = bar + blocksHtml(from, to, cursor);
+    $('.bk', el).scrollTo(...pos);
+    el.onclick = e => blocksClick(e, ctx);
+    return;
+  }
   el.innerHTML = bar + (view === 'month' ? monthHtml(cursor, from, items, st) : gridHtml(from, to, items, view));
   if (view !== 'month') {
     const body = $('.tg-body', el);

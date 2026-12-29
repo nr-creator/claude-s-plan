@@ -846,5 +846,76 @@ body.kb-open .pn-wrap { padding-bottom: 200px; }
   .look-row .range { width: 150px; }
   .presets { grid-template-columns: repeat(2, 1fr); }
 }
+/* ---------- Блоки дня ---------- */
+.bk { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(var(--cols), minmax(132px, 1fr)); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-sm); }
+.bk-col { display: flex; flex-direction: column; min-width: 0; border-left: 1px solid var(--line); }
+.bk-col:first-child { border-left: 0; }
+.bk-dh { position: sticky; top: 0; z-index: 3; background: var(--surface); border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; padding: 4px 6px 4px 10px; flex: none; }
+.bk-dh .bk-d { display: flex; align-items: center; gap: 6px; }
+.bk-dh.today .tg-num { background: var(--accent); color: var(--on-accent); }
+.bk-dh .icon-btn.on { color: var(--accent-text); background: var(--accent-soft); }
+.bk-segs { flex: 1; display: grid; grid-template-rows: repeat(var(--n), minmax(72px, 1fr)); gap: 5px; padding: 5px; }
+.bk-seg { grid-row: span var(--span); min-width: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 2px; padding: 5px 5px 6px 9px; border-radius: var(--r-sm); border: 1px dashed var(--line-2); cursor: pointer; transition: background .1s, border-color .1s; }
+.bk-seg:hover { background: var(--hover); }
+.bk-seg.rest { background: var(--surface-2); border-color: transparent; }
+.bk-seg.filled { background: color-mix(in oklab, var(--c) 14%, var(--surface)); border: 1px solid transparent; border-left: 3px solid var(--c); padding-left: 7px; }
+.bk-seg.filled:hover { background: color-mix(in oklab, var(--c) 21%, var(--surface)); }
+.bk-seg.now { box-shadow: 0 0 0 2px var(--accent); }
+.bk-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; flex: none; }
+.bk-time { font-size: .75rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bk-seg.filled .bk-time { color: var(--ink-2); }
+.bk-more { width: 22px; height: 20px; }
+.bk-name { display: flex; align-items: flex-start; gap: 7px; font-size: .875rem; font-weight: 600; line-height: 1.3; min-width: 0; flex: none; }
+.bk-name > span { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.bk-seg:not(.filled) .bk-name { font-weight: 500; color: var(--muted); }
+.bk-name em { font-style: normal; }
+.bk-name .check { width: 17px; height: 17px; border-radius: 5px; }
+.bk-seg.done .bk-name > span { text-decoration: line-through; opacity: .7; }
+.bk-note { font-size: .75rem; color: var(--ink-2); line-height: 1.4; overflow: hidden; min-height: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.bk-items { display: flex; flex-direction: column; gap: 2px; margin-top: auto; flex: none; min-width: 0; }
+.bk-loose { padding: 5px; display: flex; flex-direction: column; gap: 2px; border-top: 1px solid var(--line); }
+.bk-loose > span { font-size: .6875rem; color: var(--muted); }
+.bk-strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; margin-bottom: 8px; flex: none; }
+.bk-strip button { display: flex; flex-direction: column; align-items: center; padding: 5px 0; border-radius: var(--r-sm); font-size: .6875rem; color: var(--muted); }
+.bk-strip b { font-size: 1rem; font-weight: 600; color: var(--ink); }
+.bk-strip .today b { color: var(--accent-text); }
+.bk-strip .on { background: var(--accent-soft); }
+/* Картка на «Сьогодні»: рядки, висота від кількості блоків не залежить */
+.bk-today { margin-top: 10px; }
+.bk-today .card-h h3 { margin: 0; }
+.bk-today .card-h > span { display: flex; align-items: center; gap: 4px; }
+.bk-today .card-h a { text-decoration: none; }
+.bk-list { display: flex; flex-direction: column; gap: 5px; margin-top: 8px; }
+.bk-list .bk-seg { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; column-gap: 8px; padding-top: 7px; padding-bottom: 7px; position: relative; padding-right: 34px; }
+.bk-list .bk-time { font-size: .8125rem; }
+.bk-list .bk-more { position: absolute; right: 6px; top: 7px; }
+.bk-list .bk-note { grid-column: 2; white-space: nowrap; text-overflow: ellipsis; }
+.bk-list .bk-items { grid-column: 2; }
+/* Смужка блоку в панелі запису */
+.bk-bar { margin-top: 12px; padding: 10px 12px; border-radius: var(--r); background: var(--surface-2); display: flex; flex-direction: column; gap: 9px; font-size: .8125rem; }
+.bk-bar > span { display: flex; align-items: center; gap: 8px; color: var(--ink-2); flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+.bk-bar .ic { width: 15px; height: 15px; color: var(--muted); }
+.bk-bar > div { display: flex; gap: 6px; flex-wrap: wrap; }
+/* Налаштування шаблону */
+.bk-f4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 12px; }
+.bk-form .help { margin: 0; }
+.bk-form .set-row { flex-direction: row; align-items: center; }
+.bk-rows { display: flex; flex-direction: column; }
+.bk-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); }
+.bk-row.rest { background: var(--surface-2); }
+.bk-row input { flex: 1; min-width: 120px; width: auto !important; }
+.bk-rt { display: flex; flex-direction: column; width: 214px; flex: none; font-variant-numeric: tabular-nums; font-size: .875rem; }
+.bk-rt small { color: var(--muted); font-size: .75rem; }
+.bk-join { align-self: center; display: inline-flex; align-items: center; gap: 5px; font-size: .75rem; color: var(--muted); padding: 3px 12px; border-radius: 999px; }
+.bk-join .ic { width: 13px; height: 13px; }
+.bk-join:hover { background: var(--accent-soft); color: var(--accent-text); }
+@media (max-width: 760px) {
+  .bk { grid-template-columns: 1fr; }
+  .bk-tpl span { display: none; }
+  .bk-dh { position: static; border-bottom: 0; padding: 4px 8px 0 12px; font-size: .8125rem; color: var(--muted); }
+  .bk-list .bk-seg { grid-template-columns: 92px minmax(0, 1fr); }
+  .bk-row { flex-wrap: wrap; }
+  .bk-rt { width: 100%; }
+}
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 @media print { .rail, .tabs, .qa-host, .top, .pn-h, .blk-gut, .props { display: none !important; } .panel { display: block !important; } .app { display: block; } }

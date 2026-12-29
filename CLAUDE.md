@@ -64,6 +64,12 @@ Read this first in a new chat. It is the working memory of the project: what exi
 - **Colors.** `colorOf(e)` in `cal.js`: `e.color` → subject color → space color (`spaceColor`, 'accent'/'ink' = theme accent); `look.eventColorBy: 'space'` puts space above subject. Spaces have optional `icon` (`SPACE_ICONS`, `spaceIcon` in `ui.js`).
 - **Quick add** (`js/parse.js` + `js/qa.js`). Settings `qaMode` ('buttons'|'menu'), `qaLabels`, `qaHidden` (space ids). Buttons don't steal focus (pointerdown preventDefault). Parses uk/en dates, times, ranges and repeats (`щопн`, `по пн, ср`, `every mon`), `!`/`[]` for tasks, `#name`. `#name` becomes a subject **only if that subject exists**; otherwise it is a hashtag kept in the text. Chips show what was recognized; clicking a chip ignores it. Space buttons: «Собі» / «Спільне».
 - **Appearance** (`js/theme.js` + `js/views/appearance.js`). `settings.look` is turned into CSS variables on `<html>`. It includes presets, mode, OLED black, contrast, any accent (auto-lightened if invisible on the background), background tint, density, radius, UI font, scale (root font-size %), event style, hour height, weekends, week numbers, sidebar parts, quick-add mode (`top` or `key` = floating on N), and motion. All CSS sizes are in `rem` and vars, so scaling works.
+- **Day template / blocks** (`js/plan.js` pure, `js/views/blocks.js` UI; since 1.4.0).
+  - Wake→sleep is split into `count` equal blocks (auto length floors to 15 min, never past midnight). `groups: [{n, rest, name}]` says which neighbours are merged.
+  - A filled block is an ordinary entry with `block: true` whose `time`/`end` equal the segment's bounds. No slot number is stored: `blockSpan` derives it, and an entry dragged off the grid becomes a plain event.
+  - Records of kind `plan` in the personal space: `plans/template.md` (with `history: [{until, …}]`, so past days keep their old layout) and `plans/<date>.md` for a day with its own layout.
+  - Any layout change goes through `saveTemplate` / `saveDay`, which move block entries with `retime`. Merging never fuses two entries.
+  - Sync head meta stores `k` (number of known kinds): an upgraded app re-reads the tree once, so new kinds are not missed.
 - **Other modules.**
   - `ics.js` + `zip.js` + `views/ics-ui.js`: Google Calendar import (.zip/.ics, time zones, RRULE/EXDATE/RECURRENCE-ID, dedupe by `icsUid`) and export.
   - `transfer.js` + `qr.js`: device setup via a QR/link `#setup=…`, deflated and optionally AES-GCM encrypted with a PIN (PBKDF2).
@@ -78,10 +84,11 @@ Read this first in a new chat. It is the working memory of the project: what exi
 python3 -m http.server 8123   # in repo root, background
 node tests/unit-core.mjs      # parser, recurrence, front-matter, i18n plurals
 node tests/unit-md.mjs        # blocks <-> markdown, inline, math, tags
+node tests/unit-plan.mjs      # day template, blocks, retiming
 node tests/unit-io.mjs        # merge3/diff3, ics, zip, qr (writes qr*.json for cv2 check)
 node tests/e2e-sync.mjs       # 3 "devices" against tests/fake-github.mjs (faithful Git Data API fake)
 node tests/e2e-spaces-ui.mjs   # space colors/icons, per-event color, quick-add buttons and their settings
-node tests/e2e-smoke.mjs e2e-editor.mjs e2e-mobile.mjs e2e-ics.mjs e2e-offline.mjs e2e-theme.mjs e2e-look.mjs e2e-look-ui.mjs e2e-folders.mjs
+node tests/e2e-smoke.mjs e2e-editor.mjs e2e-mobile.mjs e2e-ics.mjs e2e-offline.mjs e2e-theme.mjs e2e-look.mjs e2e-look-ui.mjs e2e-folders.mjs e2e-blocks.mjs
 ```
 
 The whole suite was green at commit `e4d9bc7`. Screenshots (`tests/*.png`) are git-ignored. Look at them after UI changes. The real GitHub API has **never** been hit from the sandbox, only the fake, so watch for the user's first real-world errors.

@@ -18,7 +18,7 @@ const bump = (detail) => { version++; cache = {}; emit('change', detail); };
 const defaultSettings = () => ({
   lang: (navigator.language || 'uk').toLowerCase().startsWith('en') ? 'en' : 'uk',
   theme: 'auto', weekStart: 1, noteFont: 'sans', noteWidth: 'normal', view: 'agenda', notify: false, startHour: 7,
-  qaMode: 'buttons', qaLabels: false, qaHidden: [],
+  qaMode: 'buttons', qaLabels: false, qaHidden: [], blocksToday: true,
 });
 export let settings = defaultSettings();
 export let spaces = [];
@@ -59,7 +59,7 @@ export function toggleSpaceVisible(id) {
 
 // ---- Записи ----
 export const keyOf = (spaceId, path) => `${spaceId}/${path}`;
-export const pathFor = (kind, id, ext) => kind === 'entry' ? `entries/${id}.md` : kind === 'subject' ? `subjects/${id}.md` : kind === 'folder' ? `folders/${id}.md` : `assets/${id}.${ext}`;
+export const pathFor = (kind, id, ext) => kind === 'entry' ? `entries/${id}.md` : kind === 'subject' ? `subjects/${id}.md` : kind === 'folder' ? `folders/${id}.md` : kind === 'plan' ? `plans/${id}.md` : `assets/${id}.${ext}`;
 export const allRecs = () => recs.values();
 export const getRec = key => recs.get(key);
 export const recFor = (spaceId, kind, id) => {
@@ -209,9 +209,17 @@ export function folderPath(id) {
 // Чи є папка a предком папки b (щоб не вкласти папку саму в себе)
 export function isAncestor(a, b) { let f = folderById(b), guard = 0; while (f && guard++ < 50) { if (f.parent === a) return true; f = folderById(f.parent); } return false; }
 
+// ---- Шаблон дня (id = 'template') і дні з власною розкладкою (id = дата). Живуть в особистому просторі ----
+export const planRec = id => { const r = recFor(personalSpace().id, 'plan', id); return r && !r.purge ? r.data : null; };
+export async function savePlan(id, fields) {
+  const sp = personalSpace().id;
+  await writeRec(sp, 'plan', stamp(sp, { ...(planRec(id) || {}), ...fields, id }, !planRec(id)));
+}
+export async function removePlan(id) { const r = recFor(personalSpace().id, 'plan', id); if (r) await purgeRec(r); }
+
 // ---- Порожні записи ----
-// Порожній = без назви, без тексту, без дати, не задача і не конспект заняття. Такі прибираємо автоматично.
-export const isBlank = e => !!e && !(e.title || '').trim() && !(e.body || '').replace(/&nbsp;/g, '').trim() && !e.date && !e.task && !e.parent && !e.pinned;
+// Порожній = без назви, без тексту, без дати (або лише відкритий блок дня), не задача і не конспект заняття. Такі прибираємо автоматично.
+export const isBlank = e => !!e && !(e.title || '').trim() && !(e.body || '').replace(/&nbsp;/g, '').trim() && (!e.date || (e.block && !e.repeat && !e.subject && !e.location && !e.color)) && !e.task && !e.parent && !e.pinned;
 export async function purgeBlank(exceptKey) {
   let n = 0;
   for (const r of [...recs.values()]) {

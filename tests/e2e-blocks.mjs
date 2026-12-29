@@ -1,0 +1,106 @@
+// Шаблон дня: блоки, поєднання, нотатки, окремий день, зміна шаблону, синхронізація, телефон
+import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { createFake } from './fake-github.mjs';
+const URL = 'http://localhost:8123/';
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+const errs = [];
+const ok = (c, m) => { if (!c) { console.error('FAIL', m); process.exitCode = 1; } else console.log('ok', m); };
+const fake = createFake({ users: { tokA: 'artem' } }); fake.addRepo('artem/plan-data', ['artem']);
+async function device(opts = {}, scheme = 'light') {
+  const c = await b.newContext({ viewport: { width: 1400, height: 900 }, locale: 'uk-UA', timezoneId: 'Europe/Zurich', serviceWorkers: 'block', colorScheme: scheme, ...opts });
+  await c.route('https://api.github.com/**', r => fake.handle(r));
+  await c.addInitScript(() => localStorage.setItem('plan.welcomed', '1'));
+  const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !m.text().includes('409')) errs.push(m.text()); });
+  await p.clock.setFixedTime(new Date('2026-12-30T10:00:00+01:00')); // середа
+  await p.goto(URL + '#/cal/blocks/2026-12-30'); await p.waitForFunction(() => window.__plan);
+  await p.waitForSelector('.bk-seg'); return p;
+}
+const W = p => p.waitForTimeout(350);
+const list = p => p.evaluate(() => window.__plan.store.entries().filter(e => e.block).map(e => [e.date, e.title, e.time, e.end]).sort());
+const segs = (p, d) => p.$$eval(`.bk-seg[data-date="${d}"] .bk-time`, x => x.map(y => y.textContent));
+const seg = (d, k) => `.bk-seg[data-date="${d}"][data-k="${k}"]`;
+const eq = (a, c, m) => ok(JSON.stringify(a) === JSON.stringify(c), m + ' ' + JSON.stringify(a));
+
+const p = await device();
+eq(await segs(p, '2026-12-30'), ['08:00–09:45', '09:45–13:15', '13:15–15:00', '15:00–18:30', '18:30–22:00'], 'default layout');
+// Порожній блок не лишає сліду
+await p.click(seg('2026-12-30', 0)); await p.waitForSelector('.pn-title'); await W(p); await p.click('[data-pn=close]'); await W(p);
+eq(await list(p), [], 'opened and closed block leaves nothing');
+// Назва і нотатки
+await p.click(seg('2026-12-30', 1)); await p.waitForSelector('.pn-title'); await W(p);
+await p.keyboard.type('Робота над проєктом'); await p.keyboard.press('Enter'); await p.keyboard.type('Спершу шаблон дня'); await p.waitForTimeout(800);
+ok((await p.textContent('.bk-bar')).includes('3 год роботи + 30 хв паузи'), 'panel shows load of the merged block');
+await p.screenshot({ path: 'tests/blocks-panel.png' });
+eq(await list(p), [['2026-12-30', 'Робота над проєктом', '09:45', '13:15']], 'merged block saved');
+// Поєднати з панелі, потім розділити
+await p.click('[data-bkact=next]'); await W(p);
+eq(await list(p), [['2026-12-30', 'Робота над проєктом', '09:45', '15:00']], 'merge from the panel extends the entry');
+ok((await p.textContent('.bk-bar')).includes('09:45–15:00'), 'panel bar follows');
+await p.click('[data-pn=close]'); await W(p);
+ok((await p.textContent(seg('2026-12-30', 1))).includes('Спершу шаблон дня'), 'notes preview on the block');
+eq((await segs(p, '2026-12-31')).length, 5, 'other days keep the template');
+await p.click(seg('2026-12-30', 1) + ' [data-bkmenu]'); await p.click('.menu-i:has-text("Розділити")'); await W(p);
+eq((await segs(p, '2026-12-30')).length, 6, 'split into single blocks');
+eq((await list(p))[0].slice(2), ['09:45', '11:30'], 'entry stays in the first block');
+await p.click('[data-bkday="2026-12-30"]'); await p.click('[data-reset]'); await W(p);
+eq((await list(p))[0].slice(2), ['09:45', '13:15'], 'back to template');
+// Два записи в сусідніх блоках після поєднання лишаються обидва
+for (const [k, name] of [[0, 'Англійська'], [1, 'Курсова']]) {
+  await p.click(seg('2026-12-31', k)); await p.waitForSelector('.pn-title'); await W(p);
+  await p.keyboard.type(name); await p.waitForTimeout(600); await p.click('[data-pn=close]'); await W(p);
+}
+await p.click(seg('2026-12-31', 0) + ' [data-bkmenu]'); await p.click('.menu-i:has-text("Поєднати з наступним")'); await W(p);
+const both = await p.textContent(seg('2026-12-31', 0)); ok(both.includes('Англійська') && both.includes('Курсова'), 'both activities survive a merge');
+await p.click('[data-bkday="2026-12-31"]'); await p.click('[data-reset]'); await W(p);
+// Звичайна подія видна в блоці, минулий день
+await p.evaluate(async () => {
+  const s = window.__plan.store;
+  await s.createEntry({ title: 'Лекція', date: '2027-01-01', time: '10:00', end: '11:30' });
+  await s.createEntry({ title: 'Кіно', date: '2027-01-01', time: '22:15', end: '23:30' });
+  await s.createEntry({ title: 'Учора', date: '2026-12-29', time: '08:00', end: '09:45', block: true });
+  await s.createEntry({ title: 'Спорт', date: '2027-01-02', time: '13:15', end: '15:00', block: true, task: true });
+  await s.createEntry({ title: 'Читання', date: '2026-12-28', time: '13:15', end: '15:00', block: true, repeat: { freq: 'weekly', days: [1, 5] } });
+});
+await W(p);
+ok((await p.textContent(seg('2027-01-01', 1))).includes('Лекція') && (await p.textContent('.bk-loose')).includes('Кіно'), 'other events are visible');
+await p.screenshot({ path: 'tests/blocks-week.png' });
+// Шаблон: пізніший підйом, назва великого блоку
+await p.click('.cal-bar [data-bktpl]'); await p.waitForSelector('.bk-form');
+ok((await p.textContent('.bk-form .help')).includes('25%'), 'rest is 25% of blocks');
+await W(p); await p.screenshot({ path: 'tests/blocks-template.png' });
+await p.fill('[data-name="3"]', 'Великий проєкт');
+await p.fill('[name=wake]', '09:00'); await p.dispatchEvent('[name=wake]', 'change');
+await p.fill('[name=sleep]', '23:30'); await p.dispatchEvent('[name=sleep]', 'change');
+ok(await p.inputValue('[data-name="3"]') === 'Великий проєкт', 'name survives redraw');
+await p.selectOption('[name=len]', '105');
+await p.click('.bk-form .btn.primary'); await W(p);
+eq((await segs(p, '2026-12-30'))[1], '10:45–14:15', 'template applies from today');
+eq((await segs(p, '2026-12-29'))[1], '09:45–13:15', 'past day keeps the old template');
+eq((await list(p)).map(x => [x[1], x[2]]), [['Читання', '14:15'], ['Учора', '08:00'], ['Робота над проєктом', '10:45'], ['Англійська', '09:00'], ['Курсова', '10:45'], ['Спорт', '14:15']], 'entries follow the template');
+ok((await p.textContent(seg('2026-12-31', 3))).includes('Великий проєкт'), 'template name on an empty block');
+await p.goto(URL + '#/today'); await p.waitForSelector('.bk-today'); await W(p);
+eq((await p.$$('.bk-today .bk-seg')).length, 5, 'plan on Today');
+await p.screenshot({ path: 'tests/blocks-today.png' });
+await p.goto(URL + '#/cal/week/2026-12-30'); await W(p); await p.screenshot({ path: 'tests/blocks-calendar.png' });
+// Синхронізація на другий пристрій
+const conn = q => q.evaluate(async () => {
+  const { store, sync } = window.__plan;
+  store.saveSpaces([{ id: 'local', name: '', kind: 'personal', color: 'ink', login: 'artem', remote: { owner: 'artem', repo: 'plan-data', token: 'tokA', branch: 'main' } }]);
+  await sync.syncAll();
+});
+await conn(p);
+ok(fake.files('artem/plan-data')['plans/template.md'], 'template file is pushed');
+const m = await device({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true }, 'dark');
+await conn(m); await W(m);
+eq((await segs(m, '2026-12-30'))[1], '10:45–14:15', 'second device has the template');
+await m.screenshot({ path: 'tests/blocks-mobile.png' });
+await m.tap('[data-bkgo="2026-12-31"]'); await W(m);
+await m.tap(seg('2026-12-31', 3)); await m.waitForSelector('.pn-title'); await W(m);
+await m.screenshot({ path: 'tests/blocks-mobile-panel.png' });
+await m.tap('[data-pn=close]'); await W(m);
+await m.tap('[data-bktpl]'); await m.waitForSelector('.bk-form'); await W(m); await m.screenshot({ path: 'tests/blocks-mobile-template.png' });
+await m.tap('[data-cancel]');
+await m.goto(URL + '#/today'); await W(m); await m.screenshot({ path: 'tests/blocks-mobile-today.png' });
+ok(await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways overflow on the phone');
+eq(errs, [], 'no page errors');
+await b.close();

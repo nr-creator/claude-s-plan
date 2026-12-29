@@ -61,7 +61,7 @@ function parseHash() {
   const r = parts[0] || ({ agenda: 'today', cal: 'cal', notes: 'notes' }[store.settings.view] || 'today');
   state.route = r;
   if (r === 'cal') {
-    state.calView = ['day', 'week', 'month'].includes(parts[1]) ? parts[1] : state.calView;
+    state.calView = ['day', 'week', 'month', 'blocks'].includes(parts[1]) ? parts[1] : state.calView;
     if (/^\d{4}-\d{2}-\d{2}$/.test(parts[2] || '')) state.cursor = parts[2];
   }
   if (r === 'subject') state.subjectId = parts[1];
@@ -137,7 +137,7 @@ function render(routeChanged) {
   const r = state.route;
   document.body.dataset.route = r;
   let title = '', sub = '';
-  if (r === 'today') { title = t('nav.today'); sub = dayLabel(todayYmd()) === t('agenda.today') ? fmtDate(todayYmd(), { weekday: 'long', day: 'numeric', month: 'long' }) : ''; todayView.render(view); welcome(view); }
+  if (r === 'today') { title = t('nav.today'); sub = dayLabel(todayYmd()) === t('agenda.today') ? fmtDate(todayYmd(), { weekday: 'long', day: 'numeric', month: 'long' }) : ''; todayView.render(view, state, ctx); welcome(view); }
   else if (r === 'cal') { title = t('nav.calendar'); calView.render(view, state, { ...ctx, rerender: () => render() }); }
   else if (r === 'notes') { title = t('nav.notes'); notesView.render(view, state, { ...ctx, rerender: () => render() }); }
   else if (r === 'subjects') { title = t('nav.subjects'); subjView.renderList(view, state, ctx); }
@@ -313,6 +313,7 @@ function bindShell() {
   });
   document.body.addEventListener('change', e => { const v = e.target.closest('[data-spvis]'); if (v) store.toggleSpaceVisible(v.dataset.spvis); });
   document.body.addEventListener('keydown', e => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.bk-seg')) { e.preventDefault(); e.target.click(); return; }
     if (e.key === 'Enter' && e.target.matches('.row[data-open], .note-card[data-open], .next-card[data-open]')) { e.preventDefault(); openEntry(e.target.dataset.open); }
   });
 }
@@ -335,7 +336,7 @@ function keyboard() {
     if (k === '/' ) { e.preventDefault(); openPalette(ctx); }
     else if (k === 'n' || k === 'N') { e.preventDefault(); if (e.shiftKey) newNote(); else showQa(); }
     else if (k === 't' || k === 'T') { e.preventDefault(); ctx.go(state.route === 'cal' ? `#/cal/${state.calView}/${todayYmd()}` : '#/today'); }
-    else if ('dwm'.includes(k.toLowerCase()) && k.length === 1) { e.preventDefault(); ctx.go(`#/cal/${{ d: 'day', w: 'week', m: 'month' }[k.toLowerCase()]}/${state.cursor}`); }
+    else if ('dwmb'.includes(k.toLowerCase()) && k.length === 1) { e.preventDefault(); ctx.go(`#/cal/${{ d: 'day', w: 'week', m: 'month', b: 'blocks' }[k.toLowerCase()]}/${state.cursor}`); }
     else if ((k === 'ArrowLeft' || k === 'ArrowRight' || k === 'j' || k === 'k') && state.route === 'cal' && !panel) { e.preventDefault(); ctx.go(`#/cal/${state.calView}/${calView.step(state.calView, state.cursor, k === 'ArrowRight' || k === 'j' ? 1 : -1)}`, { replace: true }); }
     else if (k === ',') { e.preventDefault(); ctx.go('#/settings'); }
   });
