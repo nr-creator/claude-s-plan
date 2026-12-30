@@ -4,6 +4,7 @@ import { t, relTime } from '../i18n.js';
 import { openKey } from '../cal.js';
 import { esc, icon, h, $, $$, cvar, shortDate, isNarrow, popover, menu, confirmBox, toast, spaceLabel, spaceIcon } from '../ui.js';
 import { plainText, extractTags } from '../md.js';
+import * as rf from './reflections.js';
 import { norm } from '../util.js';
 
 export const isNote = e => !e.task && (!e.date || e.parent || (e.body && e.body.length > 0));
@@ -28,6 +29,9 @@ const scopeOf = st => st.notesScope || { t: 'all' };
 const sameScope = (a, b) => a.t === b.t && (a.id || '') === (b.id || '');
 
 function inScope(e, sc) {
+  // Записи з «Плану» мають свій розділ. Серед звичайних нотаток вони є, лише коли їх обрано свідомо:
+  // за предметом, за тегом, або якщо запис покладено в папку чи закріплено
+  if (rf.isPlanNote(e) && !e.folder && !e.pinned && sc.t !== 'subject' && sc.t !== 'tag') return false;
   if (sc.t === 'all') return true;
   if (sc.t === 'pinned') return !!e.pinned;
   if (sc.t === 'unfiled') return !e.folder || !store.folderById(e.folder);
@@ -38,6 +42,7 @@ function inScope(e, sc) {
 }
 
 export function scopeTitle(sc) {
+  if (sc.t === 'plan') return t('rf.title');
   if (sc.t === 'pinned') return t('notes.pinned');
   if (sc.t === 'unfiled') return t('notes.unfiled');
   if (sc.t === 'subject') { const s = store.subjectById(sc.id); return s ? s.name : t('notes.all'); }
@@ -66,9 +71,10 @@ function sideHtml(st, notes) {
   const tags = allTags();
   const subs = store.subjects();
   return `<div class="ns-top">
-      ${item({ t: 'all' }, icon('notes'), t('notes.all'), notes.length)}
+      ${item({ t: 'all' }, icon('notes'), t('notes.all'), notes.filter(e => inScope(e, { t: 'all' })).length)}
       ${notes.some(e => e.pinned) ? item({ t: 'pinned' }, icon('pin'), t('notes.pinned'), notes.filter(e => e.pinned).length) : ''}
-      ${item({ t: 'unfiled' }, icon('inbox'), t('notes.unfiled'), notes.filter(e => !e.folder || !store.folderById(e.folder)).length, 'data-folder-drop="root"')}
+      ${item({ t: 'unfiled' }, icon('inbox'), t('notes.unfiled'), notes.filter(e => inScope(e, { t: 'unfiled' })).length, 'data-folder-drop="root"')}
+      ${item({ t: 'plan' }, icon('plan'), t('rf.title'), rf.collect().length)}
     </div>
     <div class="ns-h" data-folder-drop="root"><span>${t('notes.folders')}</span><button class="icon-btn sm" data-newfolder aria-label="${esc(t('folder.new'))}" title="${esc(t('folder.new'))}">${icon('plus')}</button></div>
     <div class="ns-tree">${tree(null, 0) || `<button class="ns-empty" data-newfolder>${icon('plus')}${t('folder.new')}</button>`}</div>
@@ -81,7 +87,8 @@ export function render(el, st, ctx) {
   const sc = scopeOf(st);
   const notes = store.entries().filter(isNote);
   const q = norm(st.notesFilter || '');
-  let list = notes.filter(e => inScope(e, sc));
+  const plan = sc.t === 'plan' ? rf.filter(rf.collect(), st.rfRange, q) : null;
+  let list = plan ? [] : notes.filter(e => inScope(e, sc));
   if (q) list = list.filter(e => norm(e.title).includes(q) || norm(plainText(e.body || '', true)).includes(q));
   const sort = store.settings.notesSort || 'updated';
   const cmp = { updated: (a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''), created: (a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''), title: (a, b) => (a.title || '￿').localeCompare(b.title || '￿') }[sort];
@@ -94,17 +101,17 @@ export function render(el, st, ctx) {
     <aside class="notes-side">${sideHtml(st, notes)}</aside>
     <section class="notes-main">
       <div class="notes-bar">
-        <button class="scope-btn" data-scopepick>${icon(sc.t === 'folder' ? 'folder' : sc.t === 'tag' ? 'hash' : 'notes')}<span>${esc(scopeTitle(sc))}</span>${icon('down')}</button>
-        <div class="crumbs">${sc.t === 'folder' ? [`<button data-scope='${esc(JSON.stringify({ t: 'all' }))}'>${t('notes.all')}</button>`, ...crumbs.map((f, i) => i === crumbs.length - 1 ? `<b>${esc(f.name)}</b>` : `<button data-scope='${esc(JSON.stringify({ t: 'folder', id: f.id }))}'>${esc(f.name)}</button>`)].join(icon('right')) : `<b>${esc(scopeTitle(sc))}</b>`}<span class="muted">${list.length}</span></div>
+        <button class="scope-btn" data-scopepick>${icon(plan ? 'plan' : sc.t === 'folder' ? 'folder' : sc.t === 'tag' ? 'hash' : 'notes')}<span>${esc(scopeTitle(sc))}</span>${icon('down')}</button>
+        <div class="crumbs">${sc.t === 'folder' ? [`<button data-scope='${esc(JSON.stringify({ t: 'all' }))}'>${t('notes.all')}</button>`, ...crumbs.map((f, i) => i === crumbs.length - 1 ? `<b>${esc(f.name)}</b>` : `<button data-scope='${esc(JSON.stringify({ t: 'folder', id: f.id }))}'>${esc(f.name)}</button>`)].join(icon('right')) : `<b>${esc(scopeTitle(sc))}</b>`}<span class="muted">${(plan || list).length}</span></div>
         <span class="grow"></span>
         <label class="nfilter">${icon('search')}<input data-nfilter-in value="${esc(st.notesFilter || '')}" placeholder="${esc(t('notes.filter'))}" aria-label="${esc(t('notes.filter'))}"></label>
-        <button class="icon-btn" data-nsortmenu title="${esc(t('notes.sort'))}" aria-label="${esc(t('notes.sort'))}">${icon('filter')}</button>
-        <div class="seg sm"><button class="${mode === 'grid' ? 'on' : ''}" data-nview="grid" title="${esc(t('notes.grid'))}" aria-label="${esc(t('notes.grid'))}">${icon('grid')}</button><button class="${mode === 'list' ? 'on' : ''}" data-nview="list" title="${esc(t('notes.list'))}" aria-label="${esc(t('notes.list'))}">${icon('list')}</button></div>
+        ${plan ? '' : `<button class="icon-btn" data-nsortmenu title="${esc(t('notes.sort'))}" aria-label="${esc(t('notes.sort'))}">${icon('filter')}</button>
+        <div class="seg sm"><button class="${mode === 'grid' ? 'on' : ''}" data-nview="grid" title="${esc(t('notes.grid'))}" aria-label="${esc(t('notes.grid'))}">${icon('grid')}</button><button class="${mode === 'list' ? 'on' : ''}" data-nview="list" title="${esc(t('notes.list'))}" aria-label="${esc(t('notes.list'))}">${icon('list')}</button></div>`}
         ${sc.t === 'folder' ? `<button class="icon-btn" data-fmenu="${sc.id}" aria-label="${esc(t('nav.more'))}">${icon('more')}</button>` : ''}
-        <button class="btn primary" data-act="new-note">${icon('plus')}<span>${t('notes.new')}</span></button>
-      </div>`;
+        ${plan ? '' : `<button class="btn primary" data-act="new-note">${icon('plus')}<span>${t('notes.new')}</span></button>`}
+      </div>${plan ? rf.barHtml(st.rfRange) + rf.listHtml(plan) : ''}`;
   if (subfolders.length) html += `<div class="folder-tiles">${subfolders.map(f => `<button class="ftile" data-scope='${esc(JSON.stringify({ t: 'folder', id: f.id }))}' data-folder="${f.id}" draggable="true">${icon('folder')}<span>${esc(f.name)}</span><b>${notes.filter(e => inScope(e, { t: 'folder', id: f.id })).length}</b></button>`).join('')}</div>`;
-  if (!list.length) html += `<p class="empty-t big">${q ? t('search.empty') : sc.t === 'folder' ? t('folder.empty') : sc.t === 'tag' ? t('notes.tagEmpty') : t('notes.empty')}</p>`;
+  if (!list.length && !plan) html += `<p class="empty-t big">${q ? t('search.empty') : sc.t === 'folder' ? t('folder.empty') : sc.t === 'tag' ? t('notes.tagEmpty') : t('notes.empty')}</p>`;
   html += `<div class="${mode === 'list' ? 'note-list' : 'note-grid'}">`;
   for (const e of list) {
     const s = store.subjectById(e.subject);
@@ -127,7 +134,10 @@ export function render(el, st, ctx) {
   el.innerHTML = html + '</div></section></div>';
 
   const setScope = scope => { st.notesScope = scope; st.notesFilter = ''; ctx.rerender(); };
+  el.onchange = ev => { const d = ev.target.closest('[data-rfd]'); if (d) { st.rfRange = { ...st.rfRange, [d.dataset.rfd]: d.value }; ctx.rerender(); } };
   el.onclick = async ev => {
+    const rk = ev.target.closest('[data-rfk]'); if (rk) { st.rfRange = { ...(st.rfRange || {}), k: rk.dataset.rfk }; ctx.rerender(); return; }
+    const rd = ev.target.closest('[data-rfday]'); if (rd) { ctx.go('#/plan/' + rd.dataset.rfday); return; }
     const sb = ev.target.closest('[data-scope]');
     if (sb && !ev.target.closest('[data-fmenu],[data-twist]')) { ev.stopPropagation(); ev.preventDefault(); setScope(JSON.parse(sb.dataset.scope)); return; }
     const tw = ev.target.closest('[data-twist]'); if (tw) { const id = tw.dataset.twist; collapsed.has(id) ? collapsed.delete(id) : collapsed.add(id); saveCollapsed(); ctx.rerender(); return; }

@@ -916,6 +916,21 @@ body.kb-open .pn-wrap { padding-bottom: 200px; }
 .review textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--sel); }
 .bk-bar .bk-done { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; font-size: .875rem; font-weight: 600; }
 .bk-bar .check .ic { width: 13px; height: 13px; color: inherit; }
+/* Рефлексії в нотатках */
+.rf-range { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 10px 0 4px; }
+.rf-range label { display: inline-flex; align-items: center; gap: 6px; font-size: .8125rem; color: var(--muted); }
+.rf-range input { width: 150px !important; }
+.rf-list { max-width: 760px; }
+.rf-day h3 { font-size: .875rem; font-weight: 600; margin: 18px 2px 6px; }
+.rf-day h3 a { text-decoration: none; }
+.rf-day h3 a:hover { color: var(--accent-text); }
+.rf { background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--c); border-radius: var(--r-sm); padding: 9px 12px; margin-bottom: 6px; }
+.rf[data-open], .rf[data-rfday] { cursor: pointer; }
+.rf[data-open]:hover, .rf[data-rfday]:hover { border-color: var(--line-2); border-left-color: var(--c); box-shadow: var(--shadow-sm); }
+.rf h4 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: .9375rem; font-weight: 600; }
+.rf h4 span { color: var(--muted); font-weight: 500; font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.rf p { margin: 5px 0 0; font-size: .875rem; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+.rf p b { display: block; font-size: .75rem; font-weight: 550; color: var(--muted); }
 /* Екран «План» */
 .plan { max-width: 920px; }
 .plan a.btn { text-decoration: none; }

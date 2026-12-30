@@ -220,6 +220,7 @@ export async function removePlan(id) { const r = recFor(personalSpace().id, 'pla
 // ---- Оцінки й рецензії. Один файл на день: поля дня (mood, liked, disliked, free) і r_<id запису> для кожного блоку.
 // Окреме поле на блок потрібне, щоб рецензії, написані на різних пристроях, зливалися, а не затирали одна одну ----
 const dayRec = date => { const r = recFor(personalSpace().id, 'day', date); return r && !r.purge ? r.data : null; };
+export const days = () => [...recs.values()].filter(r => r.kind === 'day' && !r.purge && r.space === personalSpace().id).map(r => r.data);
 export function review(date, id) { const d = dayRec(date) || {}; return (id ? d['r_' + id] : d) || {}; }
 export async function saveReview(date, id, patch, opts) {
   const sp = personalSpace().id, old = dayRec(date);

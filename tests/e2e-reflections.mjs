@@ -1,0 +1,51 @@
+// Записи з «Плану» не змішуються з нотатками; розділ «Рефлексії» з фільтром за датою
+import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+const URL = 'http://localhost:8123/';
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+const errs = [];
+const ok = (c, m) => { if (!c) { console.error('FAIL', m); process.exitCode = 1; } else console.log('ok', m); };
+const eq = (a, c, m) => ok(JSON.stringify(a) === JSON.stringify(c), m + ' ' + JSON.stringify(a));
+const W = p => p.waitForTimeout(300);
+async function device(opts, scheme) {
+  const c = await b.newContext({ locale: 'uk-UA', timezoneId: 'Europe/Zurich', serviceWorkers: 'block', colorScheme: scheme, ...opts });
+  await c.addInitScript(() => localStorage.setItem('plan.welcomed', '1'));
+  const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message));
+  await p.clock.setFixedTime(new Date('2026-12-30T15:00:00+01:00'));
+  await p.goto(URL + '#/notes'); await p.waitForFunction(() => window.__plan);
+  await p.evaluate(async () => {
+    const s = window.__plan.store;
+    const sub = await s.createSubject({ name: 'Матан', color: 'red' });
+    await s.createEntry({ title: 'Звичайна нотатка', body: 'думка' });
+    const w = await s.createEntry({ title: 'Проєкт', date: '2026-12-30', time: '09:45', end: '13:15', block: true, body: 'Рефлексія в тексті блоку', subject: sub.id });
+    await s.createEntry({ title: 'У папці', date: '2026-12-30', time: '13:15', end: '15:00', block: true, body: 'свідомо', pinned: true });
+    const r = await s.createEntry({ title: 'Читання', date: '2026-12-01', time: '08:00', end: '09:45', block: true, repeat: { freq: 'daily' } });
+    await s.createEntry({ title: 'Читання · 10 груд.', parent: r.id, occurrence: '2026-12-10', body: 'розділ 3' });
+    await s.saveReview('2026-12-30', w.id, { mood: 4, liked: 'Тиша' });
+    await s.saveReview('2026-11-05', r.id, { mood: 2, disliked: 'Втома' });
+    await s.saveReview('2026-12-29', null, { mood: 5, free: 'Гарний день' });
+  });
+  await W(p); return p;
+}
+const p = await device({ viewport: { width: 1400, height: 900 } }, 'light');
+const cards = () => p.$$eval('.note-card h4', x => x.map(y => y.textContent).sort());
+eq(await cards(), ['Звичайна нотатка', 'У папці'], 'general list has only ordinary and pinned entries');
+eq(await p.textContent('.notes-side .ns-i.on .ns-n'), '2', 'counter matches');
+await p.click('.notes-side .ns-i:has-text("Матан")'); await W(p); eq(await cards(), ['Проєкт'], 'choosing the subject shows its block');
+await p.click('.notes-side .ns-i:has-text("Рефлексії")'); await W(p);
+const rf = () => p.$$eval('.rf h4', x => x.map(y => y.textContent));
+eq(await rf(), ['09:45Проєкт', '13:15У папці', 'Підсумок дня', '08:00Читання', '08:00Читання'], 'everything is collected, newest first');
+const first = await p.textContent('.rf'); ok(first.includes('Рефлексія в тексті блоку') && first.includes('Тиша'), 'block text and review are together');
+await p.screenshot({ path: 'tests/reflections.png' });
+await p.click('[data-rfk="7"]'); await W(p); eq((await rf()).length, 3, 'last 7 days');
+await p.click('[data-rfk="own"]'); await p.fill('[data-rfd=a]', '2026-11-01'); await p.dispatchEvent('[data-rfd=a]', 'change'); await p.fill('[data-rfd=b]', '2026-12-15'); await p.dispatchEvent('[data-rfd=b]', 'change'); await W(p);
+eq((await rf()).length, 2, 'own period');
+await p.click('[data-rfk="all"]'); await p.fill('[data-nfilter-in]', 'втома'); await W(p); eq(await rf(), ['08:00Читання'], 'text filter searches reviews');
+await p.fill('[data-nfilter-in]', ''); await W(p);
+await p.click('.rf'); await p.waitForSelector('.panel .review'); eq(await p.inputValue('.panel [data-rv=liked]'), 'Тиша', 'card opens the block'); await p.click('[data-pn=close]'); await W(p);
+await p.click('.rf.sum'); await W(p); ok(p.url().includes('#/plan/2026-12-29'), 'day summary opens its day');
+const m = await device({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true }, 'dark');
+await m.tap('[data-scopepick]'); await W(m); await m.tap('.in-sheet .ns-i:has-text("Рефлексії")'); await W(m); await m.tap('[data-rfk="own"]'); await W(m);
+await m.screenshot({ path: 'tests/reflections-mobile.png' });
+ok(await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways overflow');
+eq(errs, [], 'no page errors');
+await b.close();

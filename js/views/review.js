@@ -5,7 +5,7 @@ import { t } from '../i18n.js';
 import { debounce } from '../util.js';
 import { esc, icon, h, $, $$ } from '../ui.js';
 
-const FIELDS = ['liked', 'disliked', 'free'];
+export const FIELDS = ['liked', 'disliked', 'free'];
 export const MOODS = [1, 2, 3, 4, 5];
 
 // attrs — додаткові data-атрибути, за якими екран упізнає, чию оцінку змінюють
